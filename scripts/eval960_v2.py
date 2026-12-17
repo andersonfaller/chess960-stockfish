@@ -1,14 +1,14 @@
-"""Avalia as 960 posições iniciais do Xadrez 960 com o Stockfish (UCI direto).
+"""Evaluate the 960 starting positions of Chess960 with Stockfish (plain UCI).
 
-Uso: python3 eval960_v2.py <caminho_stockfish> <nós_por_posição> <saida.jsonl>
+Usage: python3 eval960_v2.py <stockfish_path> <nodes_per_position> <output.jsonl>
 
-Cada processo trabalhador usa 1 thread e um hash novo por posição
-(ucinewgame), o que torna a busca determinística para um dado número
-de nós. Como a busca para no limite de nós no meio de uma iteração, a
-última linha impressa pode ser só um limite (lowerbound/upperbound) da
-avaliação. Por isso guardamos a avaliação EXATA da última iteração
-completa (última linha sem lowerbound/upperbound), com a sua linha
-principal completa.
+Each worker process uses 1 thread and a fresh hash for every position
+(ucinewgame), which makes the search deterministic for a given number
+of nodes. Because the search stops at the node limit in the middle of an
+iteration, the last line printed may be only a bound (lowerbound/upperbound)
+on the evaluation. So we keep the EXACT evaluation of the last completed
+iteration (the last line without lowerbound/upperbound), together with its
+full principal variation.
 """
 import json
 import os
@@ -118,7 +118,7 @@ def main():
             for line in f:
                 done.add(json.loads(line)["sp"])
     todo = [i for i in range(960) if i not in done]
-    print(f"{len(done)} já feitas, {len(todo)} a fazer", flush=True)
+    print(f"{len(done)} already done, {len(todo)} to do", flush=True)
     q_in, q_out = Queue(), Queue()
     for sp in todo:
         q_in.put(sp)

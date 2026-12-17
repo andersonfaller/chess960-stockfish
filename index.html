@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="pt-BR">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Xadrez 960: as 960 posições iniciais segundo o Stockfish 18</title>
-<meta name="description" content="Avaliação do Stockfish 18 para cada uma das 960 posições iniciais do Xadrez 960 (Fischer Random): ranking, distribuição, tabuleiro e linhas principais.">
+<title>Chess960: all 960 starting positions according to Stockfish 18</title>
+<meta name="description" content="Stockfish 18 evaluation of each of the 960 starting positions of Chess960 (Fischer Random): ranking, distribution, board and principal variations.">
 <style>
   :root {
     color-scheme: light dark;
@@ -60,8 +60,8 @@
 </style>
 <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
 <script>
-/* Substituto mínimo do runtime de dashboards do claude.ai:
-   carrega data/chess960_sf18.json e oferece dash.data / dash.calc / dash.draw. */
+/* Minimal stand-in for the claude.ai dashboard runtime:
+   loads data/chess960_sf18.json and provides dash.data / dash.calc / dash.draw. */
 window.dash = (function () {
   const DATA_URL = 'data/chess960_sf18.json';
   const sources = { evals: { status: 'loading', data: [] } };
@@ -208,153 +208,153 @@ window.dash = (function () {
 </style>
 
 <div class="c9">
-  <header id="topo">
-    <h1 class="c9-title">Xadrez 960: as 960 posições iniciais segundo o Stockfish 18</h1>
-    <p class="c9-lede" id="resumo" lang="pt-BR"><span class="c9-s-all">Todas as posições dão vantagem às brancas</span><span class="c9-s-some" hidden>Nem todas as posições dão vantagem às brancas</span><span data-draw="tk-switch"></span>: a avaliação vai de <b data-draw="tk-min">—</b> a <b data-draw="tk-max">—</b> peão, com média de <b data-draw="tk-mean">—</b>. A posição clássica (SP 518) fica em <b>#<span data-draw="tk-classic">—</span></b> de 960.</p>
+  <header id="top">
+    <h1 class="c9-title">Chess960: all 960 starting positions according to Stockfish 18</h1>
+    <p class="c9-lede" id="summary" lang="en"><span class="c9-s-all">Every position favours White</span><span class="c9-s-some" hidden>Not every position favours White</span><span data-draw="tk-switch"></span>: the evaluation ranges from <b data-draw="tk-min">—</b> to <b data-draw="tk-max">—</b> pawns, with a mean of <b data-draw="tk-mean">—</b>. The classical position (SP 518) ranks <b>#<span data-draw="tk-classic">—</span></b> of 960.</p>
   </header>
 
-  <div class="c9-kpis" id="indicadores">
-    <div class="c9-kpi" id="kpi-media">
-      <div class="c9-kpi-label">Média</div>
+  <div class="c9-kpis" id="kpis">
+    <div class="c9-kpi" id="kpi-mean-card">
+      <div class="c9-kpi-label">Mean</div>
       <div class="c9-kpi-val" data-draw="kpi-mean">—</div>
-      <div class="c9-kpi-sub">mediana <span data-draw="kpi-median">—</span></div>
+      <div class="c9-kpi-sub">median <span data-draw="kpi-median">—</span></div>
     </div>
-    <div class="c9-kpi" id="kpi-desvio">
-      <div class="c9-kpi-label">Desvio-padrão</div>
+    <div class="c9-kpi" id="kpi-sd-card">
+      <div class="c9-kpi-label">Standard deviation</div>
       <div class="c9-kpi-val" data-draw="kpi-sd">—</div>
-      <div class="c9-kpi-sub">assimetria <span data-draw="kpi-skew">—</span></div>
+      <div class="c9-kpi-sub">skewness <span data-draw="kpi-skew">—</span></div>
     </div>
-    <div class="c9-kpi" id="kpi-faixa">
-      <div class="c9-kpi-label">90% das posições entre</div>
-      <div class="c9-kpi-val"><span data-draw="kpi-p05">—</span> e <span data-draw="kpi-p95">—</span></div>
-      <div class="c9-kpi-sub">percentis 5 e 95</div>
+    <div class="c9-kpi" id="kpi-range">
+      <div class="c9-kpi-label">90% of positions between</div>
+      <div class="c9-kpi-val"><span data-draw="kpi-p05">—</span> and <span data-draw="kpi-p95">—</span></div>
+      <div class="c9-kpi-sub">5th and 95th percentiles</div>
     </div>
-    <div class="c9-kpi" id="kpi-melhor">
-      <div class="c9-kpi-label">Mais favorável às brancas</div>
+    <div class="c9-kpi" id="kpi-best">
+      <div class="c9-kpi-label">Best for White</div>
       <div class="c9-kpi-val" data-draw="kpi-max">—</div>
       <div class="c9-kpi-sub"><button type="button" class="c9-link" data-pick="best">SP <span data-draw="kpi-maxsp">—</span></button> <span data-draw="kpi-maxties"></span></div>
     </div>
-    <div class="c9-kpi" id="kpi-pior">
-      <div class="c9-kpi-label">Mais equilibrada</div>
+    <div class="c9-kpi" id="kpi-worst">
+      <div class="c9-kpi-label">Most balanced</div>
       <div class="c9-kpi-val" data-draw="kpi-min">—</div>
       <div class="c9-kpi-sub"><button type="button" class="c9-link" data-pick="worst">SP <span data-draw="kpi-minsp">—</span></button> <span data-draw="kpi-minties"></span></div>
     </div>
-    <div class="c9-kpi" id="kpi-classica">
-      <div class="c9-kpi-label">Posição clássica (SP 518)</div>
+    <div class="c9-kpi" id="kpi-classical">
+      <div class="c9-kpi-label">Classical position (SP 518)</div>
       <div class="c9-kpi-val" data-draw="kpi-classic">—</div>
-      <div class="c9-kpi-sub"><button type="button" class="c9-link" data-pick="classic">#<span data-draw="kpi-classicpos">—</span> de 960</button></div>
+      <div class="c9-kpi-sub"><button type="button" class="c9-link" data-pick="classic">#<span data-draw="kpi-classicpos">—</span> of 960</button></div>
     </div>
   </div>
 
-  <section class="c9-card" id="distribuicao">
+  <section class="c9-card" id="distribution">
     <div class="c9-cardhead">
-      <h2>Distribuição das avaliações</h2>
-      <select class="dash-select" id="c9-metric" aria-label="Métrica do histograma">
-        <option value="ev">Avaliação (peões)</option>
-        <option value="win">Vitória das brancas (%)</option>
-        <option value="draw">Empate (%)</option>
+      <h2>Distribution of evaluations</h2>
+      <select class="dash-select" id="c9-metric" aria-label="Histogram metric">
+        <option value="ev">Evaluation (pawns)</option>
+        <option value="win">White win (%)</option>
+        <option value="draw">Draw (%)</option>
       </select>
     </div>
-    <p class="c9-note">Número de posições por faixa. Toque numa barra para filtrar o ranking por ela.</p>
+    <p class="c9-note">Number of positions per bin. Tap a bar to filter the ranking by it.</p>
     <div class="c9-chart dash-skeleton" data-draw="hist"></div>
     <div class="c9-legend">
-      <span><i class="c9-box" data-swatch="0"></i>Posições por faixa</span>
-      <span><i data-swatch="1"></i>Densidade suavizada (KDE)</span>
-      <span><i class="c9-dash"></i>Normal com a mesma média e desvio</span>
-      <span><i data-swatch="2"></i>Clássica (518)</span>
-      <span><i data-swatch="3"></i>Posição selecionada</span>
+      <span><i class="c9-box" data-swatch="0"></i>Positions per bin</span>
+      <span><i data-swatch="1"></i>Smoothed density (KDE)</span>
+      <span><i class="c9-dash"></i>Normal with the same mean and SD</span>
+      <span><i data-swatch="2"></i>Classical (518)</span>
+      <span><i data-swatch="3"></i>Selected position</span>
     </div>
   </section>
 
   <div class="c9-two">
-    <section class="c9-card c9-sticky" id="posicao">
+    <section class="c9-card c9-sticky" id="position">
       <div class="c9-cardhead">
-        <h2>Posição SP <span data-draw="v-sp">—</span></h2>
+        <h2>Position SP <span data-draw="v-sp">—</span></h2>
         <span class="c9-code" data-draw="v-arr">—</span>
       </div>
       <div class="c9-viewer">
         <div class="c9-boardwrap">
-          <div class="c9-board dash-skeleton" data-draw="v-board" role="img" aria-label="Tabuleiro da posição inicial selecionada"></div>
+          <div class="c9-board dash-skeleton" data-draw="v-board" role="img" aria-label="Board of the selected starting position"></div>
           <div class="c9-files" aria-hidden="true"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div>
         </div>
         <div class="c9-vinfo">
           <div class="c9-big" data-draw="v-ev">—</div>
-          <p><b>#<span data-draw="v-pos">—</span></b> de 960 <span class="c9-muted" data-draw="v-ties"></span></p>
-          <p class="c9-muted">Avaliação maior que a de <span data-draw="v-pct">—</span>% das posições</p>
-          <div class="c9-wdl" data-draw="v-wdlbar" role="img" aria-label="Chances de vitória, empate e derrota das brancas"></div>
+          <p><b>#<span data-draw="v-pos">—</span></b> of 960 <span class="c9-muted" data-draw="v-ties"></span></p>
+          <p class="c9-muted">Higher evaluation than <span data-draw="v-pct">—</span>% of positions</p>
+          <div class="c9-wdl" data-draw="v-wdlbar" role="img" aria-label="White win, draw and loss chances"></div>
           <div class="c9-wdllab">
-            <span>Brancas <span data-draw="v-w">—</span>%</span>
-            <span>Empate <span data-draw="v-d">—</span>%</span>
-            <span>Pretas <span data-draw="v-l">—</span>%</span>
+            <span>White <span data-draw="v-w">—</span>%</span>
+            <span>Draw <span data-draw="v-d">—</span>%</span>
+            <span>Black <span data-draw="v-l">—</span>%</span>
           </div>
           <dl class="c9-dl">
-            <dt>Melhor lance</dt><dd data-draw="v-best">—</dd>
-            <dt>Linha principal</dt><dd data-draw="v-pv">—</dd>
-            <dt>Profundidade</dt><dd><span data-draw="v-depth">—</span> (seletiva <span data-draw="v-seldepth">—</span>)</dd>
-            <dt>Espelhada</dt><dd><button type="button" class="c9-link" id="c9-mirror">SP <span data-draw="v-mirror">—</span></button> · <span data-draw="v-mirror-ev">—</span></dd>
+            <dt>Best move</dt><dd data-draw="v-best">—</dd>
+            <dt>Principal variation</dt><dd data-draw="v-pv">—</dd>
+            <dt>Depth</dt><dd><span data-draw="v-depth">—</span> (selective <span data-draw="v-seldepth">—</span>)</dd>
+            <dt>Mirror</dt><dd><button type="button" class="c9-link" id="c9-mirror">SP <span data-draw="v-mirror">—</span></button> · <span data-draw="v-mirror-ev">—</span></dd>
           </dl>
         </div>
       </div>
       <div class="c9-nav">
-        <button type="button" class="c9-btn" id="c9-prev">◀ Anterior</button>
-        <button type="button" class="c9-btn" id="c9-next">Próxima ▶</button>
-        <button type="button" class="c9-btn" id="c9-rand">Aleatória</button>
-        <span class="c9-go"><input class="c9-input" id="c9-goin" type="number" min="0" max="959" inputmode="numeric" placeholder="SP" aria-label="Número SP da posição"><button type="button" class="c9-btn" id="c9-gobtn">Ir</button></span>
+        <button type="button" class="c9-btn" id="c9-prev">◀ Previous</button>
+        <button type="button" class="c9-btn" id="c9-next">Next ▶</button>
+        <button type="button" class="c9-btn" id="c9-rand">Random</button>
+        <span class="c9-go"><input class="c9-input" id="c9-goin" type="number" min="0" max="959" inputmode="numeric" placeholder="SP" aria-label="Position SP number"><button type="button" class="c9-btn" id="c9-gobtn">Go</button></span>
       </div>
-      <p class="c9-note" style="margin-top: var(--cds-gap-sm)">Anterior e Próxima seguem a ordem do ranking ao lado (com os filtros aplicados).</p>
+      <p class="c9-note" style="margin-top: var(--cds-gap-sm)">Previous and Next follow the order of the ranking (with its filters applied).</p>
     </section>
 
     <section class="c9-card" id="ranking">
-      <div class="c9-cardhead"><h2>Ranking das 960 posições</h2><span class="c9-count" data-draw="t-count">—</span></div>
+      <div class="c9-cardhead"><h2>Ranking of the 960 positions</h2><span class="c9-count" data-draw="t-count">—</span></div>
       <div class="c9-tools">
-        <input class="c9-input" id="c9-q" type="search" placeholder="SP (ex.: 518) ou arranjo (ex.: RNBQ, ??KQ)" aria-label="Buscar por número SP ou arranjo das peças">
+        <input class="c9-input" id="c9-q" type="search" placeholder="SP (e.g. 518) or setup (e.g. RNBQ, ??KQ)" aria-label="Search by SP number or piece setup">
       </div>
-      <div class="c9-chip" id="c9-binchip" hidden>Faixa: <span data-draw="binlabel"></span><button type="button" class="c9-btn" id="c9-binclear">limpar ✕</button></div>
+      <div class="c9-chip" id="c9-binchip" hidden>Bin: <span data-draw="binlabel"></span><button type="button" class="c9-btn" id="c9-binclear">clear ✕</button></div>
       <div class="c9-tablewrap">
         <table class="c9-table">
           <thead><tr>
             <th aria-sort="ascending"><button type="button" class="c9-sortbtn" data-sort="pos">#</button></th>
             <th><button type="button" class="c9-sortbtn" data-sort="sp">SP</button></th>
-            <th class="c9-l">Posição</th>
-            <th><button type="button" class="c9-sortbtn" data-sort="ev">Aval.</button></th>
-            <th><button type="button" class="c9-sortbtn" data-sort="win">V%</button></th>
-            <th class="c9-hide-sm"><button type="button" class="c9-sortbtn" data-sort="draw">E%</button></th>
-            <th class="c9-hide-sm"><button type="button" class="c9-sortbtn" data-sort="loss">D%</button></th>
+            <th class="c9-l">Setup</th>
+            <th><button type="button" class="c9-sortbtn" data-sort="ev">Eval</button></th>
+            <th><button type="button" class="c9-sortbtn" data-sort="win">W%</button></th>
+            <th class="c9-hide-sm"><button type="button" class="c9-sortbtn" data-sort="draw">D%</button></th>
+            <th class="c9-hide-sm"><button type="button" class="c9-sortbtn" data-sort="loss">L%</button></th>
           </tr></thead>
           <tbody data-draw="table"></tbody>
         </table>
       </div>
-      <p class="c9-note" style="margin-top: var(--cds-gap-sm)">Toque numa linha para ver a posição. V, E e D: chances de vitória das brancas, empate e vitória das pretas pelo modelo do Stockfish. Busca por arranjo usa K Q R B N (rei, dama, torre, bispo, cavalo) da coluna a até a h; “?” vale qualquer peça.</p>
+      <p class="c9-note" style="margin-top: var(--cds-gap-sm)">Tap a row to see the position. W, D and L: chances of a White win, a draw and a Black win from Stockfish's model. Setup search uses K Q R B N (king, queen, rook, bishop, knight) from file a to h; “?” matches any piece.</p>
     </section>
   </div>
 
-  <section class="c9-card" id="pecas">
+  <section class="c9-card" id="pieces">
     <div class="c9-cardhead">
-      <h2>Onde cada peça começa faz diferença?</h2>
-      <select class="dash-select" id="c9-piece" aria-label="Peça">
-        <option value="K">Rei</option>
-        <option value="Q">Dama</option>
-        <option value="R">Torres</option>
-        <option value="B">Bispos</option>
-        <option value="N">Cavalos</option>
+      <h2>Does each piece's starting file matter?</h2>
+      <select class="dash-select" id="c9-piece" aria-label="Piece">
+        <option value="K">King</option>
+        <option value="Q">Queen</option>
+        <option value="R">Rooks</option>
+        <option value="B">Bishops</option>
+        <option value="N">Knights</option>
       </select>
     </div>
-    <p class="c9-note">Para cada coluna, média das avaliações das posições que têm a peça ali, menos a média geral, em centésimos de peão. Barra para cima: as brancas tendem a ficar melhores com a peça nessa coluna.</p>
+    <p class="c9-note">For each file, the mean evaluation of the positions with the piece there, minus the overall mean, in centipawns. A bar going up means White tends to do better with the piece on that file.</p>
     <div class="c9-chart dash-skeleton" data-draw="bypiece"></div>
   </section>
 
-  <section class="c9-card" id="precisao">
-    <h2>Quão confiáveis são as diferenças?</h2>
-    <p class="c9-prose" lang="pt-BR">Cada posição tem uma gêmea espelhada, com a ala do rei trocada pela ala da dama. As duas não são idênticas, porque no Xadrez 960 o roque sempre leva rei e torre às colunas c/d ou g/f, mas jogam de forma muito parecida. Entre as <b data-draw="m-pairs">—</b> duplas, a diferença média de avaliação é de <b data-draw="m-mad">—</b> peão, a maior é de <b data-draw="m-max">—</b> (SP <button type="button" class="c9-link" data-pick="mirrorA"><span data-draw="m-maxa">—</span></button> e SP <button type="button" class="c9-link" data-pick="mirrorB"><span data-draw="m-maxb">—</span></button>) e a correlação entre gêmeas é de <b data-draw="m-corr">—</b>. Diferenças desse tamanho entre duas posições quaisquer podem ser só ruído da busca e não indicam uma posição melhor que a outra.</p>
+  <section class="c9-card" id="reliability">
+    <h2>How reliable are the differences?</h2>
+    <p class="c9-prose" lang="en">Every position has a mirror twin, with the kingside and queenside swapped. The two are not identical, because in Chess960 castling always puts king and rook on the c/d or g/f files, but they play very similarly. Across the <b data-draw="m-pairs">—</b> pairs, the mean difference in evaluation is <b data-draw="m-mad">—</b> pawns, the largest is <b data-draw="m-max">—</b> (SP <button type="button" class="c9-link" data-pick="mirrorA"><span data-draw="m-maxa">—</span></button> and SP <button type="button" class="c9-link" data-pick="mirrorB"><span data-draw="m-maxb">—</span></button>) and the correlation between twins is <b data-draw="m-corr">—</b>. Differences of this size between any two positions may be just search noise and do not show that one position is better than the other.</p>
     <details>
-      <summary>Como as avaliações foram calculadas</summary>
+      <summary>How the evaluations were computed</summary>
       <ul>
-        <li>Motor: Stockfish 18 com rede neural NNUE, analisando cada posição inicial com as brancas a jogar.</li>
-        <li>Limite fixo de 3 milhões de nós por posição, com 1 thread e hash limpo antes de cada uma, o que torna a análise reproduzível.</li>
-        <li>Como a busca para no meio de uma iteração, a última nota impressa costuma ser só um limite. Por isso foi usada a nota exata da última iteração completa, com profundidade de <span data-draw="d-min">—</span> a <span data-draw="d-max">—</span> lances (mediana <span data-draw="d-med">—</span>).</li>
-        <li>Avaliação em peões, do ponto de vista das brancas, na escala do Stockfish, em que +1,00 corresponde a cerca de 50% de chance de vitória. V/E/D vêm do modelo de vitória/empate/derrota do próprio motor.</li>
-        <li>Numeração SP 0–959 de Scharnagl, a mesma do Lichess e da FIDE; a SP 518 é a posição do xadrez clássico.</li>
-        <li>Análises mais profundas (profundidade 40 ou mais) podem trocar a ordem de posições com avaliações próximas, como mostra a seção acima.</li>
+        <li>Engine: Stockfish 18 with its NNUE neural network, analysing each starting position with White to move.</li>
+        <li>A fixed limit of 3 million nodes per position, with 1 thread and the hash cleared before each one, which makes the analysis reproducible.</li>
+        <li>Because the search stops in the middle of an iteration, the last score printed is often only a bound. So the exact score of the last completed iteration was used, at depths from <span data-draw="d-min">—</span> to <span data-draw="d-max">—</span> plies (median <span data-draw="d-med">—</span>).</li>
+        <li>Evaluation in pawns, from White's point of view, on Stockfish's scale, where +1.00 means about a 50% chance of winning. W/D/L come from the engine's own win/draw/loss model.</li>
+        <li>Scharnagl SP numbering 0–959, the same used by Lichess and FIDE; SP 518 is the classical chess position.</li>
+        <li>Deeper analysis (depth 40 or more) may swap the order of positions with close evaluations, as the section above shows.</li>
       </ul>
     </details>
   </section>
@@ -363,14 +363,14 @@ window.dash = (function () {
 <script>
 (function () {
   const S = window.c960 = window.c960 || { sel: 518, metric: 'ev', sort: 'pos', dir: 1, bin: null, q: '', piece: 'K', list: [] };
-  const LOC = d3.formatLocale({ decimal: ',', thousands: '.', grouping: [3], currency: ['R$', ''] });
+  const LOC = d3.formatLocale({ decimal: '.', thousands: ',', grouping: [3], currency: ['$', ''] });
   const f0 = LOC.format(',.0f'), f1 = LOC.format('.1f'), f2 = LOC.format('.2f'), f3 = LOC.format('.3f');
   const sgn = (v, f) => (v > 0 ? '+' : v < 0 ? '-' : '') + f(Math.abs(v));
   const fev = (v) => sgn(v, f2);
   const METRICS = {
-    ev: { unit: 100, name: 'avaliação', fmt: (v) => fev(v), axis: (v) => sgn(v, f2) },
-    win: { unit: 10, name: 'vitória das brancas', fmt: (v) => f1(v) + '%', axis: (v) => f1(v) + '%' },
-    draw: { unit: 10, name: 'empate', fmt: (v) => f1(v) + '%', axis: (v) => f1(v) + '%' },
+    ev: { unit: 100, name: 'evaluation', fmt: (v) => fev(v), axis: (v) => sgn(v, f2) },
+    win: { unit: 10, name: 'White win chance', fmt: (v) => f1(v) + '%', axis: (v) => f1(v) + '%' },
+    draw: { unit: 10, name: 'draw chance', fmt: (v) => f1(v) + '%', axis: (v) => f1(v) + '%' },
   };
   const WHITE = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘' };
   const SOLID = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' };
@@ -379,11 +379,11 @@ window.dash = (function () {
 
   document.querySelectorAll('[data-swatch]').forEach((s) => { s.style.background = color(+s.dataset.swatch); });
 
-  // ---------- cálculos ----------
+  // ---------- calculations ----------
   dash.calc('stats', {
     inputs: ['evals'],
-    title: 'Estatísticas das avaliações',
-    description: 'Média, mediana, desvio-padrão, assimetria, extremos, percentis e profundidade das 960 avaliações (em peões).',
+    title: 'Evaluation statistics',
+    description: 'Mean, median, standard deviation, skewness, extremes, percentiles and depth of the 960 evaluations (in pawns).',
     fn: (evals) => {
       const n = evals.length;
       if (!n) return [];
@@ -413,8 +413,8 @@ window.dash = (function () {
 
   dash.calc('ranked', {
     inputs: ['evals'],
-    title: 'Posição no ranking',
-    description: 'Lugar de cada posição ordenando pela avaliação (empates dividem o mesmo lugar) e percentual de posições com avaliação menor.',
+    title: 'Ranking position',
+    description: 'Rank of each position by evaluation (ties share the same rank) and the percentage of positions with a lower evaluation.',
     fn: (evals) => {
       const n = evals.length;
       const v = evals.map((r) => r.ev).sort((a, b) => b - a);
@@ -429,8 +429,8 @@ window.dash = (function () {
 
   dash.calc('byFile', {
     inputs: ['evals'],
-    title: 'Avaliação média por coluna de cada peça',
-    description: 'Para cada peça e coluna, média das avaliações das posições com a peça nessa coluna, e a diferença para a média geral em centésimos de peão.',
+    title: 'Mean evaluation by starting file of each piece',
+    description: 'For each piece and file, the mean evaluation of positions with the piece on that file, and its difference from the overall mean in centipawns.',
     fn: (evals) => {
       const n = evals.length;
       if (!n) return [];
@@ -451,8 +451,8 @@ window.dash = (function () {
 
   dash.calc('mirror', {
     inputs: ['evals'],
-    title: 'Comparação entre posições espelhadas',
-    description: 'Diferença de avaliação entre cada posição e a sua espelhada (ala do rei trocada pela ala da dama): média, máxima e correlação.',
+    title: 'Comparison of mirrored positions',
+    description: 'Evaluation difference between each position and its mirror (kingside and queenside swapped): mean, maximum and correlation.',
     fn: (evals) => {
       const by = new Map(evals.map((r) => [r.sp, r]));
       const pairs = evals.filter((r) => r.sp < r.mirror && by.has(r.mirror)).map((r) => [r, by.get(r.mirror)]);
@@ -475,7 +475,7 @@ window.dash = (function () {
     },
   });
 
-  // ---------- auxiliares ----------
+  // ---------- helpers ----------
   let cacheKey = null, cacheMap = null, rankMap = null, rankKey = null;
   function rowsBySp() {
     const D = dash.data('evals');
@@ -524,7 +524,7 @@ window.dash = (function () {
   }
   const where = () => {};
 
-  // ---------- resumo e indicadores ----------
+  // ---------- summary and KPIs ----------
   dash.draw('tk-switch', (el) => {
     el.textContent = '';
     const s = stats();
@@ -545,10 +545,10 @@ window.dash = (function () {
   val('kpi-p95', () => { const s = stats(); return s && fev(s.p95); });
   val('kpi-max', () => { const s = stats(); return s && fev(s.max); });
   val('kpi-maxsp', () => { const s = stats(); return s && s.bestSp; });
-  dash.draw('kpi-maxties', (el) => { const s = stats(); el.textContent = s && s.bestTies ? `e mais ${s.bestTies}` : ''; });
+  dash.draw('kpi-maxties', (el) => { const s = stats(); el.textContent = s && s.bestTies ? `and ${s.bestTies} more` : ''; });
   val('kpi-min', () => { const s = stats(); return s && fev(s.min); });
   val('kpi-minsp', () => { const s = stats(); return s && s.worstSp; });
-  dash.draw('kpi-minties', (el) => { const s = stats(); el.textContent = s && s.worstTies ? `e mais ${s.worstTies}` : ''; });
+  dash.draw('kpi-minties', (el) => { const s = stats(); el.textContent = s && s.worstTies ? `and ${s.worstTies} more` : ''; });
   val('kpi-classic', () => { const m = rowsBySp(); return m && m.get(518) && fev(m.get(518).ev); });
   val('kpi-classicpos', () => { const r = ranks(); return r && r.get(518) && r.get(518).pos; });
   val('d-min', () => { const s = stats(); return s && s.depthMin; });
@@ -561,14 +561,14 @@ window.dash = (function () {
   val('m-maxb', () => { const m = mirrorStats(); return m && m.maxB; });
   val('m-corr', () => { const m = mirrorStats(); return m && f2(m.corr); });
 
-  // ---------- histograma ----------
+  // ---------- histogram ----------
   dash.draw('hist', (el) => {
     const D = dash.data('evals');
     if (D.status === 'loading') { el.textContent = '—'; return; }
     el.classList.remove('dash-skeleton');
     if (D.status !== 'ok' || !D.data.length) {
       el.replaceChildren();
-      if (D.status === 'error') { const p = document.createElement('div'); p.className = 'c9-err'; p.textContent = 'Não foi possível carregar as avaliações.'; el.append(p); }
+      if (D.status === 'error') { const p = document.createElement('div'); p.className = 'c9-err'; p.textContent = 'Could not load the evaluations.'; el.append(p); }
       else el.textContent = '—';
       return;
     }
@@ -594,7 +594,7 @@ window.dash = (function () {
     const W = Math.max(260, el.clientWidth || 360);
     const H = Math.round(Math.max(230, Math.min(330, W * 0.5)));
     const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
-      .attr('aria-label', `Histograma da ${M.name} das 960 posições, com densidade suavizada e curva normal`);
+      .attr('aria-label', `Histogram of the ${M.name} of the 960 positions, with smoothed density and normal curve`);
     const y = d3.scaleLinear().domain([0, ymax * 1.12]).nice().range([H - 26, 18]);
     const yTicks = y.ticks(4);
     const probe = svg.append('text').text(f0(d3.max(yTicks)));
@@ -641,14 +641,14 @@ window.dash = (function () {
     const tip = document.createElement('div');
     tip.className = 'c9-tip'; tip.hidden = true;
     el.append(tip);
-    const rangeLabel = (b) => w === 1 ? M.fmt(b.a / u) : `${M.fmt(b.a / u)} a ${M.fmt(b.b / u)}`;
+    const rangeLabel = (b) => w === 1 ? M.fmt(b.a / u) : `${M.fmt(b.a / u)} to ${M.fmt(b.b / u)}`;
     svg.append('g').selectAll('rect').data(bins).join('rect')
       .attr('x', (b) => x(b.a - 0.5)).attr('width', (b) => x(b.b + 0.5) - x(b.a - 0.5))
       .attr('y', 0).attr('height', y(0)).style('fill', 'transparent').style('cursor', 'pointer')
       .on('pointerenter pointermove', (ev, b) => {
         tip.replaceChildren();
         const strong = document.createElement('div'); strong.textContent = rangeLabel(b);
-        const sub = document.createElement('span'); sub.textContent = `${f0(b.n)} ${b.n === 1 ? 'posição' : 'posições'} · ${f1(100 * b.n / n)}%`;
+        const sub = document.createElement('span'); sub.textContent = `${f0(b.n)} ${b.n === 1 ? 'position' : 'positions'} · ${f1(100 * b.n / n)}%`;
         tip.append(strong, sub);
         tip.hidden = false;
         const [px] = d3.pointer(ev, el);
@@ -665,13 +665,13 @@ window.dash = (function () {
       });
   });
 
-  // ---------- tabuleiro e detalhes ----------
+  // ---------- board and details ----------
   dash.draw('v-board', (el) => {
     const r = cur();
     if (!r) { if (dash.data('evals').status !== 'loading') el.classList.remove('dash-skeleton'); el.textContent = '—'; return; }
     el.classList.remove('dash-skeleton');
     where(el, r.sp);
-    el.setAttribute('aria-label', `Tabuleiro da posição SP ${r.sp}: ${r.arr}`);
+    el.setAttribute('aria-label', `Board of position SP ${r.sp}: ${r.arr}`);
     const g = document.createElement('div');
     g.className = 'c9-squares';
     for (let rank = 8; rank >= 1; rank--) {
@@ -698,7 +698,7 @@ window.dash = (function () {
   val('v-arr', (el) => { const r = cur(); if (r) where(el, r.sp); return r && r.arr; });
   val('v-ev', (el) => { const r = cur(); if (r) where(el, r.sp); return r && fev(r.ev); });
   val('v-pos', (el) => { const rk = ranks(); const x = rk && rk.get(S.sel); if (x) where(el, S.sel); return x && x.pos; });
-  dash.draw('v-ties', (el) => { const rk = ranks(); const x = rk && rk.get(S.sel); el.textContent = x && x.ties ? `(empatada com ${x.ties} ${x.ties === 1 ? 'outra' : 'outras'})` : ''; });
+  dash.draw('v-ties', (el) => { const rk = ranks(); const x = rk && rk.get(S.sel); el.textContent = x && x.ties ? `(tied with ${x.ties} ${x.ties === 1 ? 'other' : 'others'})` : ''; });
   val('v-pct', (el) => { const rk = ranks(); const x = rk && rk.get(S.sel); if (x) where(el, S.sel); return x && x.pct; });
   val('v-w', (el) => { const r = cur(); if (r) where(el, r.sp); return r && f1(r.win); });
   val('v-d', (el) => { const r = cur(); if (r) where(el, r.sp); return r && f1(r.draw); });
@@ -755,18 +755,18 @@ window.dash = (function () {
     const D = dash.data('evals');
     if (D.status !== 'ok' || !ranks()) return null;
     const k = filteredList().length;
-    return k === D.data.length ? `${f0(k)} posições` : `${f0(k)} de ${f0(D.data.length)}`;
+    return k === D.data.length ? `${f0(k)} positions` : `${f0(k)} of ${f0(D.data.length)}`;
   });
   val('binlabel', () => S.bin ? S.bin.label : null);
 
-  // ---------- peças por coluna ----------
+  // ---------- pieces by file ----------
   dash.draw('bypiece', (el) => {
     const B = dash.data('byFile');
     if (B.status === 'loading') { el.textContent = '—'; return; }
     el.classList.remove('dash-skeleton');
     if (B.status !== 'ok' || !B.data || !B.data.length) {
       el.replaceChildren();
-      if (B.status === 'error') { const p = document.createElement('div'); p.className = 'c9-err'; p.textContent = 'Não foi possível calcular as médias por coluna.'; el.append(p); }
+      if (B.status === 'error') { const p = document.createElement('div'); p.className = 'c9-err'; p.textContent = 'Could not compute the means by file.'; el.append(p); }
       else el.textContent = '—';
       return;
     }
@@ -775,7 +775,7 @@ window.dash = (function () {
     el.replaceChildren();
     const W = Math.max(260, el.clientWidth || 360), H = 240;
     const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
-      .attr('aria-label', 'Diferença da avaliação média para a média geral, por coluna inicial da peça escolhida');
+      .attr('aria-label', 'Difference between the mean evaluation and the overall mean, by starting file of the chosen piece');
     const ext = Math.max(0.5, d3.max(rows, (r) => Math.abs(r.diffCp)) || 0.5);
     const y = d3.scaleLinear().domain([-ext * 1.25, ext * 1.25]).range([H - 26, 10]);
     const ticks = y.ticks(5);
@@ -805,8 +805,8 @@ window.dash = (function () {
       .style('fill', 'transparent')
       .on('pointerenter pointermove', (ev, r) => {
         tip.replaceChildren();
-        const a = document.createElement('div'); a.textContent = `Coluna ${r.file}: ${sgn(r.diffCp, f1)} centésimos`;
-        const b = document.createElement('span'); b.textContent = `média ${fev(r.mean)} em ${f0(r.n)} posições`;
+        const a = document.createElement('div'); a.textContent = `File ${r.file}: ${sgn(r.diffCp, f1)} centipawns`;
+        const b = document.createElement('span'); b.textContent = `mean ${fev(r.mean)} over ${f0(r.n)} positions`;
         tip.append(a, b); tip.hidden = false;
         const [px] = d3.pointer(ev, el); const tw = tip.offsetWidth;
         tip.style.left = Math.max(0, Math.min(W - tw, px - tw / 2)) + 'px';
@@ -815,7 +815,7 @@ window.dash = (function () {
       .on('pointerleave', () => { tip.hidden = true; });
   });
 
-  // ---------- interação ----------
+  // ---------- interaction ----------
   const VIEW = ['v-sp', 'v-arr', 'v-board', 'v-ev', 'v-pos', 'v-ties', 'v-pct', 'v-w', 'v-d', 'v-l', 'v-wdlbar', 'v-best', 'v-pv', 'v-depth', 'v-seldepth', 'v-mirror', 'v-mirror-ev', 'hist'];
   function select(sp, scrollViewer) {
     const m = rowsBySp();
@@ -824,7 +824,7 @@ window.dash = (function () {
     VIEW.forEach((n) => dash.draw(n));
     document.querySelectorAll('.c9-table tbody tr').forEach((tr) => { tr.className = tr.getAttribute('data-key') === String(sp) ? 'c9-on' : ''; });
     if (scrollViewer) {
-      const v = document.getElementById('posicao');
+      const v = document.getElementById('position');
       if (v && v.getBoundingClientRect().top < 0) v.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   }
@@ -878,15 +878,15 @@ window.dash = (function () {
   document.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
     const k = b.dataset.pick, s = stats(), m = mirrorStats();
     const sp = k === 'best' ? s && s.bestSp : k === 'worst' ? s && s.worstSp : k === 'classic' ? 518 : k === 'mirrorA' ? m && m.maxA : m && m.maxB;
-    if (sp != null) { select(sp, false); syncRowIntoView(); const v = document.getElementById('posicao'); if (v) v.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    if (sp != null) { select(sp, false); syncRowIntoView(); const v = document.getElementById('position'); if (v) v.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   }));
 })();
 </script>
 
 <footer class="site-foot">
-  Dados: <a href="data/chess960_sf18.json">chess960_sf18.json</a> · <a href="data/chess960_sf18.csv">chess960_sf18.csv</a>.
-  Scripts da análise: <a href="scripts/eval960_v2.py">eval960_v2.py</a> e <a href="scripts/build_data.py">build_data.py</a>.
-  Avaliações feitas com o <a href="https://stockfishchess.org/">Stockfish 18</a>.
+  Data: <a href="data/chess960_sf18.json">chess960_sf18.json</a> · <a href="data/chess960_sf18.csv">chess960_sf18.csv</a>.
+  Analysis scripts: <a href="scripts/eval960_v2.py">eval960_v2.py</a> and <a href="scripts/build_data.py">build_data.py</a>.
+  Evaluations made with <a href="https://stockfishchess.org/">Stockfish 18</a>.
 </footer>
 </main>
 </body>

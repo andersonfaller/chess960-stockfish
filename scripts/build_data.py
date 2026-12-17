@@ -1,6 +1,6 @@
-"""Monta chess960_sf18.json ({rows, meta}) a partir de evals.jsonl.
+"""Build chess960_sf18.json ({rows, meta}) from evals.jsonl.
 
-Uso: python3 build_data.py <evals_v2.jsonl> <eval960_v2.py> <saida.json>
+Usage: python3 build_data.py <evals_v2.jsonl> <eval960_v2.py> <output.json>
 """
 import json
 import sys
@@ -15,7 +15,7 @@ with open(src) as f:
         r = json.loads(line)
         recs[r["sp"]] = r
 
-# Arranjo da primeira fileira (peças brancas, colunas a..h) -> número SP
+# Back-rank setup (white pieces, files a..h) -> SP number
 arr_to_sp = {}
 for sp in range(960):
     arr = chess.Board.from_chess960_pos(sp).fen().split("/")[7].split(" ")[0]
@@ -28,28 +28,28 @@ for sp in sorted(recs):
     w, d, l = r["wdl"]
     rows.append({
         "sp": sp,
-        "arr": arr,                      # ex.: RNBQKBNR
-        "ev": r["cp"] / 100,             # avaliação em peões, ponto de vista das brancas
-        "win": w / 10,                   # % vitória das brancas (modelo WDL do Stockfish)
-        "draw": d / 10,                  # % empate
-        "loss": l / 10,                  # % vitória das pretas
+        "arr": arr,                      # e.g. RNBQKBNR
+        "ev": r["cp"] / 100,             # evaluation in pawns, from White's point of view
+        "win": w / 10,                   # % White win (Stockfish WDL model)
+        "draw": d / 10,                  # % draw
+        "loss": l / 10,                  # % Black win
         "depth": r["depth"],
         "seldepth": r["seldepth"],
         "nodes": r["nodes"],
         "best": r["best"],
         "pv": r["pv"],
-        "mirror": arr_to_sp[arr[::-1]],  # posição espelhada (ala do rei <-> ala da dama)
+        "mirror": arr_to_sp[arr[::-1]],  # mirrored position (kingside <-> queenside)
     })
 
 meta = [
-    {"label": "Motor", "value": "Stockfish 18 (binário oficial x86-64-avx2, rede NNUE embutida)"},
-    {"label": "Limite por posição", "value": "3.000.000 nós, 1 thread, hash 512 MB, hash limpo antes de cada posição (ucinewgame)"},
-    {"label": "Avaliação usada", "value": "Nota exata da última iteração completa da busca (a última linha impressa pode ser só um limite, porque a busca para no meio de uma iteração)"},
-    {"label": "Numeração", "value": "SP 0–959 no esquema de Scharnagl; SP 518 = posição clássica"},
+    {"label": "Engine", "value": "Stockfish 18 (official x86-64-avx2 binary, embedded NNUE network)"},
+    {"label": "Limit per position", "value": "3,000,000 nodes, 1 thread, 512 MB hash, hash cleared before each position (ucinewgame)"},
+    {"label": "Evaluation used", "value": "Exact score of the last completed search iteration (the last line printed may be only a bound, because the search stops in the middle of an iteration)"},
+    {"label": "Numbering", "value": "SP 0–959 in the Scharnagl scheme; SP 518 = classical position"},
     {"label": "eval960_v2.py", "value": open(eval_script).read(), "type": "code", "lang": "python"},
     {"label": "build_data.py", "value": open(__file__).read(), "type": "code", "lang": "python"},
 ]
 
 with open(out, "w") as f:
     json.dump({"rows": rows, "meta": meta}, f, ensure_ascii=False, separators=(",", ":"))
-print(len(rows), "linhas")
+print(len(rows), "rows")
