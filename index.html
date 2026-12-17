@@ -1,0 +1,893 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xadrez 960: as 960 posições iniciais segundo o Stockfish 18</title>
+<meta name="description" content="Avaliação do Stockfish 18 para cada uma das 960 posições iniciais do Xadrez 960 (Fischer Random): ranking, distribuição, tabuleiro e linhas principais.">
+<style>
+  :root {
+    color-scheme: light dark;
+    --font-anthropic-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    --font-anthropic-serif: Georgia, "Times New Roman", serif;
+    --color-fg: #1f1e1d;
+    --color-fg-muted: #6b6862;
+    --color-bg: #faf9f5;
+    --color-page: #f3f1ea;
+    --color-panel: #ffffff;
+    --color-border-line: #e2ded3;
+    --color-bad: #b42318;
+    --cds-font-size-title: 1.75rem;
+    --cds-font-size-heading: 1.05rem;
+    --cds-font-size-body: 0.95rem;
+    --cds-font-size-caption: 0.8rem;
+    --cds-font-weight-medium: 600;
+    --cds-gap-xs: 4px; --cds-gap-sm: 8px; --cds-gap-md: 14px; --cds-gap-lg: 22px;
+    --cds-pad-xs: 4px; --cds-pad-sm: 8px; --cds-pad-md: 12px; --cds-pad-lg: 18px;
+    --cds-radius: 10px;
+    --cds-text-secondary: #6b6862;
+    --cds-chart-grid: #ebe7dd;
+    --cds-chart-axis: #c9c4b7;
+    --cds-chart-reference: #8a857a;
+    --cds-surface-popover: #ffffff;
+    --cds-border: #e2ded3;
+    --cds-shadow-popover: 0 4px 14px rgba(0,0,0,.12);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --color-fg: #ecebe6;
+      --color-fg-muted: #a6a39b;
+      --color-bg: #262624;
+      --color-page: #1c1c1a;
+      --color-panel: #2b2b28;
+      --color-border-line: #3d3c38;
+      --color-bad: #f97066;
+      --cds-text-secondary: #a6a39b;
+      --cds-chart-grid: #363531;
+      --cds-chart-axis: #55534d;
+      --cds-chart-reference: #9a968c;
+      --cds-surface-popover: #30302d;
+      --cds-border: #44433e;
+      --cds-shadow-popover: 0 4px 14px rgba(0,0,0,.45);
+    }
+  }
+  html, body { margin: 0; background: var(--color-page); }
+  .page { max-width: 1200px; margin: 0 auto; padding: 28px 18px 40px; }
+  .dash-select { font: inherit; font-size: var(--cds-font-size-caption); padding: 5px 8px; border-radius: var(--cds-radius); border: 1px solid var(--color-border-line); background: var(--color-bg); color: var(--color-fg); }
+  .dash-skeleton { color: var(--color-fg-muted); }
+  .site-foot { font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); line-height: 1.6; margin-top: var(--cds-gap-lg); }
+  .site-foot a { color: inherit; }
+</style>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script>
+/* Substituto mínimo do runtime de dashboards do claude.ai:
+   carrega data/chess960_sf18.json e oferece dash.data / dash.calc / dash.draw. */
+window.dash = (function () {
+  const DATA_URL = 'data/chess960_sf18.json';
+  const sources = { evals: { status: 'loading', data: [] } };
+  const calcs = {};
+  const draws = new Map();
+  const colors = ['#4c78a8', '#e45756', '#54a24b', '#b279a2', '#f58518', '#72b7b2'];
+
+  function data(id) {
+    if (sources[id]) return sources[id];
+    const c = calcs[id];
+    if (!c) return { status: 'missing', data: [] };
+    const ins = c.inputs.map(data);
+    const bad = ins.find((x) => x.status !== 'ok');
+    if (bad) return { status: bad.status, data: null };
+    const key = ins.map((x) => x.data);
+    if (!c.res || c.key.some((k, i) => k !== key[i])) {
+      c.key = key;
+      try { c.res = { status: 'ok', data: c.fn(...key) }; }
+      catch (e) { console.error(e); c.res = { status: 'error', data: null, message: String(e) }; }
+    }
+    return c.res;
+  }
+  function run(name) {
+    const fn = draws.get(name);
+    if (!fn) return;
+    document.querySelectorAll('[data-draw="' + name + '"]').forEach((el) => {
+      try { fn(el); } catch (e) { console.error('draw ' + name, e); }
+    });
+  }
+  function runAll() { draws.forEach((_, n) => run(n)); }
+  function draw(name, fn) { if (fn) draws.set(name, fn); run(name); }
+  function calc(id, def) { calcs[id] = { inputs: def.inputs, fn: def.fn }; }
+
+  function load() {
+    fetch(DATA_URL)
+      .then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+      .then((j) => {
+        const rows = j.rows || [];
+        sources.evals = { status: 'ok', data: rows, columns: rows.length ? Object.keys(rows[0]) : [], meta: j.meta };
+        runAll();
+      })
+      .catch((e) => {
+        console.error(e);
+        sources.evals = { status: 'error', data: [], message: String(e) };
+        runAll();
+      });
+  }
+  let lastW = 0, t = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(t);
+    t = setTimeout(() => { const w = window.innerWidth; if (w !== lastW) { lastW = w; runAll(); } }, 150);
+  });
+  document.addEventListener('DOMContentLoaded', () => { lastW = window.innerWidth; load(); });
+  return { data, calc, draw, colors, refresh: () => {}, onData: (fn) => fn() };
+})();
+</script>
+</head>
+<body>
+<main class="page">
+<style>
+  .c9 { container-type: inline-size; font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+  .c9 h1.c9-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); line-height: 1.2; margin: 0 0 var(--cds-gap-sm); }
+  .c9 h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0; }
+  .c9-lede { font-size: var(--cds-font-size-body); line-height: 1.5; margin: 0 0 var(--cds-gap-lg); max-width: 60em; }
+  .c9-lede b, .c9-prose b { font-weight: var(--cds-font-weight-medium); font-variant-numeric: tabular-nums; }
+  .c9-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--cds-gap-md); margin-bottom: var(--cds-gap-lg); }
+  .c9-kpi, .c9-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+  .c9-kpi-label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-bottom: var(--cds-gap-xs); }
+  .c9-kpi-val { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; line-height: 1.15; }
+  .c9-kpi-sub { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-xs); font-variant-numeric: tabular-nums; }
+  .c9-card { margin-bottom: var(--cds-gap-lg); }
+  .c9-cardhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--cds-gap-sm); margin-bottom: var(--cds-gap-sm); }
+  .c9-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-sm); line-height: 1.45; }
+  .c9-chart { position: relative; min-height: 240px; width: 100%; }
+  .c9-chart svg { display: block; overflow: visible; }
+  .c9-chart text { font-size: var(--cds-font-size-caption); fill: var(--cds-text-secondary); font-family: var(--font-anthropic-sans); }
+  .c9-chart .c9-grid line { stroke: var(--cds-chart-grid); }
+  .c9-chart .domain { stroke: var(--cds-chart-axis); }
+  .c9-chart .tick line { stroke: var(--cds-chart-axis); }
+  .c9-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: nowrap; z-index: 2; color: var(--color-fg); }
+  .c9-tip span { color: var(--cds-text-secondary); }
+  .c9-legend { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs) var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-sm); }
+  .c9-legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 5px; border-radius: 2px; }
+  .c9-legend i.c9-box { height: 10px; }
+  .c9-legend i.c9-dash { background: none !important; border-top: 2px dashed var(--cds-chart-reference); height: 0; }
+  .c9-two { display: grid; grid-template-columns: 1fr; gap: 0 var(--cds-gap-lg); }
+  @container (min-width: 880px) { .c9-two { grid-template-columns: minmax(340px, 5fr) 6fr; align-items: start; } .c9-sticky { position: sticky; top: var(--cds-gap-md); } }
+  .c9-viewer { display: grid; grid-template-columns: 1fr; gap: var(--cds-gap-md); }
+  @container (min-width: 560px) and (max-width: 879px) { .c9-viewer { grid-template-columns: minmax(220px, 300px) 1fr; } }
+  .c9-boardwrap { max-width: 320px; width: 100%; }
+  .c9-board { width: 100%; aspect-ratio: 1 / 1; border-radius: 4px; overflow: hidden; border: 1px solid var(--color-border-line); }
+  .c9-squares { display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; height: 100%; }
+  .c9-sq { display: flex; align-items: center; justify-content: center; line-height: 1; user-select: none; }
+  .c9-light { background: #eedab4; }
+  .c9-dark { background: #b48962; }
+  .c9-pc { font-size: min(8.5cqw, 32px); font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", serif; }
+  .c9-boardwrap { container-type: inline-size; }
+  .c9-pc-w { color: #fff; text-shadow: 0 0 1px #000, 0 0 1px #000, 0 0 1px #000, 0 1px 1px rgba(0,0,0,.5); }
+  .c9-pc-b { color: #1b1b1b; }
+  .c9-files { display: grid; grid-template-columns: repeat(8, 1fr); text-align: center; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: 2px; }
+  .c9-big { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .c9-vinfo p { margin: var(--cds-gap-xs) 0; font-size: var(--cds-font-size-body); line-height: 1.45; }
+  .c9-muted { color: var(--color-fg-muted); }
+  .c9-wdl { display: flex; height: 12px; border-radius: 6px; overflow: hidden; margin: var(--cds-gap-sm) 0 var(--cds-gap-xs); border: 1px solid var(--color-border-line); }
+  .c9-wdl div { height: 100%; }
+  .c9-wdl-w { background: #f4f1ea; }
+  .c9-wdl-d { background: #9a9a9a; }
+  .c9-wdl-l { background: #2a2a2a; }
+  .c9-wdllab { display: flex; justify-content: space-between; gap: var(--cds-gap-sm); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+  .c9-dl { display: grid; grid-template-columns: auto 1fr; gap: var(--cds-gap-xs) var(--cds-gap-md); margin: var(--cds-gap-md) 0 0; font-size: var(--cds-font-size-body); }
+  .c9-dl dt { color: var(--color-fg-muted); }
+  .c9-dl dd { margin: 0; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
+  .c9-code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: var(--cds-font-size-caption); letter-spacing: .08em; color: var(--color-fg-muted); }
+  .c9-nav { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm); margin-top: var(--cds-gap-md); align-items: center; }
+  .c9-btn { font: inherit; font-size: var(--cds-font-size-caption); padding: 6px 10px; border-radius: var(--cds-radius); border: 1px solid var(--color-border-line); background: var(--color-bg); color: var(--color-fg); cursor: pointer; }
+  .c9-btn:hover { border-color: var(--color-fg-muted); }
+  .c9-link { font: inherit; background: none; border: 0; padding: 0; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; font-variant-numeric: tabular-nums; }
+  .c9-input { font: inherit; font-size: var(--cds-font-size-body); padding: 6px 8px; border-radius: var(--cds-radius); border: 1px solid var(--color-border-line); background: var(--color-bg); color: var(--color-fg); min-width: 0; }
+  .c9-go { display: inline-flex; gap: 4px; }
+  .c9-go .c9-input { width: 5.5em; }
+  .c9-tools { display: flex; flex-wrap: wrap; gap: var(--cds-gap-sm); align-items: center; margin-bottom: var(--cds-gap-sm); }
+  .c9-tools .c9-input { flex: 1 1 200px; }
+  .c9-count { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+  .c9-chip { display: inline-flex; align-items: center; gap: var(--cds-gap-sm); font-size: var(--cds-font-size-caption); background: var(--color-bg); border: 1px solid var(--color-border-line); border-radius: 999px; padding: 3px 4px 3px 10px; margin-bottom: var(--cds-gap-sm); }
+  .c9-chip[hidden] { display: none; }
+  .c9-tablewrap { max-height: 560px; overflow: auto; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); }
+  .c9-table { width: 100%; border-collapse: collapse; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+  .c9-table th { position: sticky; top: 0; background: var(--color-panel); text-align: right; font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); padding: 6px 6px; border-bottom: 1px solid var(--color-border-line); z-index: 1; white-space: nowrap; }
+  .c9-table td { text-align: right; padding: 5px 6px; border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .c9-table th.c9-l, .c9-table td.c9-l { text-align: left; }
+  .c9-table tbody tr { cursor: pointer; }
+  .c9-table tbody tr:hover { background: var(--color-bg); }
+  .c9-table tbody tr.c9-on { background: var(--color-bg); box-shadow: inset 3px 0 0 var(--color-fg); }
+  .c9-strip { font-size: 15px; letter-spacing: 0; color: var(--color-fg); font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", serif; }
+  .c9-sortbtn { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  .c9-table th[aria-sort="ascending"] .c9-sortbtn::after { content: " ▲"; font-size: 9px; }
+  .c9-table th[aria-sort="descending"] .c9-sortbtn::after { content: " ▼"; font-size: 9px; }
+  @container (max-width: 430px) { .c9-hide-sm { display: none; } }
+  .c9-prose { font-size: var(--cds-font-size-body); line-height: 1.55; margin: var(--cds-gap-sm) 0 0; max-width: 60em; }
+  .c9 details { margin-top: var(--cds-gap-md); font-size: var(--cds-font-size-body); line-height: 1.55; }
+  .c9 details summary { cursor: pointer; font-weight: var(--cds-font-weight-medium); }
+  .c9 details li { margin: var(--cds-gap-xs) 0; }
+  .c9-err { font-size: var(--cds-font-size-caption); color: var(--color-bad); padding: var(--cds-pad-md) 0; }
+</style>
+
+<div class="c9">
+  <header id="topo">
+    <h1 class="c9-title">Xadrez 960: as 960 posições iniciais segundo o Stockfish 18</h1>
+    <p class="c9-lede" id="resumo" lang="pt-BR"><span class="c9-s-all">Todas as posições dão vantagem às brancas</span><span class="c9-s-some" hidden>Nem todas as posições dão vantagem às brancas</span><span data-draw="tk-switch"></span>: a avaliação vai de <b data-draw="tk-min">—</b> a <b data-draw="tk-max">—</b> peão, com média de <b data-draw="tk-mean">—</b>. A posição clássica (SP 518) fica em <b>#<span data-draw="tk-classic">—</span></b> de 960.</p>
+  </header>
+
+  <div class="c9-kpis" id="indicadores">
+    <div class="c9-kpi" id="kpi-media">
+      <div class="c9-kpi-label">Média</div>
+      <div class="c9-kpi-val" data-draw="kpi-mean">—</div>
+      <div class="c9-kpi-sub">mediana <span data-draw="kpi-median">—</span></div>
+    </div>
+    <div class="c9-kpi" id="kpi-desvio">
+      <div class="c9-kpi-label">Desvio-padrão</div>
+      <div class="c9-kpi-val" data-draw="kpi-sd">—</div>
+      <div class="c9-kpi-sub">assimetria <span data-draw="kpi-skew">—</span></div>
+    </div>
+    <div class="c9-kpi" id="kpi-faixa">
+      <div class="c9-kpi-label">90% das posições entre</div>
+      <div class="c9-kpi-val"><span data-draw="kpi-p05">—</span> e <span data-draw="kpi-p95">—</span></div>
+      <div class="c9-kpi-sub">percentis 5 e 95</div>
+    </div>
+    <div class="c9-kpi" id="kpi-melhor">
+      <div class="c9-kpi-label">Mais favorável às brancas</div>
+      <div class="c9-kpi-val" data-draw="kpi-max">—</div>
+      <div class="c9-kpi-sub"><button type="button" class="c9-link" data-pick="best">SP <span data-draw="kpi-maxsp">—</span></button> <span data-draw="kpi-maxties"></span></div>
+    </div>
+    <div class="c9-kpi" id="kpi-pior">
+      <div class="c9-kpi-label">Mais equilibrada</div>
+      <div class="c9-kpi-val" data-draw="kpi-min">—</div>
+      <div class="c9-kpi-sub"><button type="button" class="c9-link" data-pick="worst">SP <span data-draw="kpi-minsp">—</span></button> <span data-draw="kpi-minties"></span></div>
+    </div>
+    <div class="c9-kpi" id="kpi-classica">
+      <div class="c9-kpi-label">Posição clássica (SP 518)</div>
+      <div class="c9-kpi-val" data-draw="kpi-classic">—</div>
+      <div class="c9-kpi-sub"><button type="button" class="c9-link" data-pick="classic">#<span data-draw="kpi-classicpos">—</span> de 960</button></div>
+    </div>
+  </div>
+
+  <section class="c9-card" id="distribuicao">
+    <div class="c9-cardhead">
+      <h2>Distribuição das avaliações</h2>
+      <select class="dash-select" id="c9-metric" aria-label="Métrica do histograma">
+        <option value="ev">Avaliação (peões)</option>
+        <option value="win">Vitória das brancas (%)</option>
+        <option value="draw">Empate (%)</option>
+      </select>
+    </div>
+    <p class="c9-note">Número de posições por faixa. Toque numa barra para filtrar o ranking por ela.</p>
+    <div class="c9-chart dash-skeleton" data-draw="hist"></div>
+    <div class="c9-legend">
+      <span><i class="c9-box" data-swatch="0"></i>Posições por faixa</span>
+      <span><i data-swatch="1"></i>Densidade suavizada (KDE)</span>
+      <span><i class="c9-dash"></i>Normal com a mesma média e desvio</span>
+      <span><i data-swatch="2"></i>Clássica (518)</span>
+      <span><i data-swatch="3"></i>Posição selecionada</span>
+    </div>
+  </section>
+
+  <div class="c9-two">
+    <section class="c9-card c9-sticky" id="posicao">
+      <div class="c9-cardhead">
+        <h2>Posição SP <span data-draw="v-sp">—</span></h2>
+        <span class="c9-code" data-draw="v-arr">—</span>
+      </div>
+      <div class="c9-viewer">
+        <div class="c9-boardwrap">
+          <div class="c9-board dash-skeleton" data-draw="v-board" role="img" aria-label="Tabuleiro da posição inicial selecionada"></div>
+          <div class="c9-files" aria-hidden="true"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div>
+        </div>
+        <div class="c9-vinfo">
+          <div class="c9-big" data-draw="v-ev">—</div>
+          <p><b>#<span data-draw="v-pos">—</span></b> de 960 <span class="c9-muted" data-draw="v-ties"></span></p>
+          <p class="c9-muted">Avaliação maior que a de <span data-draw="v-pct">—</span>% das posições</p>
+          <div class="c9-wdl" data-draw="v-wdlbar" role="img" aria-label="Chances de vitória, empate e derrota das brancas"></div>
+          <div class="c9-wdllab">
+            <span>Brancas <span data-draw="v-w">—</span>%</span>
+            <span>Empate <span data-draw="v-d">—</span>%</span>
+            <span>Pretas <span data-draw="v-l">—</span>%</span>
+          </div>
+          <dl class="c9-dl">
+            <dt>Melhor lance</dt><dd data-draw="v-best">—</dd>
+            <dt>Linha principal</dt><dd data-draw="v-pv">—</dd>
+            <dt>Profundidade</dt><dd><span data-draw="v-depth">—</span> (seletiva <span data-draw="v-seldepth">—</span>)</dd>
+            <dt>Espelhada</dt><dd><button type="button" class="c9-link" id="c9-mirror">SP <span data-draw="v-mirror">—</span></button> · <span data-draw="v-mirror-ev">—</span></dd>
+          </dl>
+        </div>
+      </div>
+      <div class="c9-nav">
+        <button type="button" class="c9-btn" id="c9-prev">◀ Anterior</button>
+        <button type="button" class="c9-btn" id="c9-next">Próxima ▶</button>
+        <button type="button" class="c9-btn" id="c9-rand">Aleatória</button>
+        <span class="c9-go"><input class="c9-input" id="c9-goin" type="number" min="0" max="959" inputmode="numeric" placeholder="SP" aria-label="Número SP da posição"><button type="button" class="c9-btn" id="c9-gobtn">Ir</button></span>
+      </div>
+      <p class="c9-note" style="margin-top: var(--cds-gap-sm)">Anterior e Próxima seguem a ordem do ranking ao lado (com os filtros aplicados).</p>
+    </section>
+
+    <section class="c9-card" id="ranking">
+      <div class="c9-cardhead"><h2>Ranking das 960 posições</h2><span class="c9-count" data-draw="t-count">—</span></div>
+      <div class="c9-tools">
+        <input class="c9-input" id="c9-q" type="search" placeholder="SP (ex.: 518) ou arranjo (ex.: RNBQ, ??KQ)" aria-label="Buscar por número SP ou arranjo das peças">
+      </div>
+      <div class="c9-chip" id="c9-binchip" hidden>Faixa: <span data-draw="binlabel"></span><button type="button" class="c9-btn" id="c9-binclear">limpar ✕</button></div>
+      <div class="c9-tablewrap">
+        <table class="c9-table">
+          <thead><tr>
+            <th aria-sort="ascending"><button type="button" class="c9-sortbtn" data-sort="pos">#</button></th>
+            <th><button type="button" class="c9-sortbtn" data-sort="sp">SP</button></th>
+            <th class="c9-l">Posição</th>
+            <th><button type="button" class="c9-sortbtn" data-sort="ev">Aval.</button></th>
+            <th><button type="button" class="c9-sortbtn" data-sort="win">V%</button></th>
+            <th class="c9-hide-sm"><button type="button" class="c9-sortbtn" data-sort="draw">E%</button></th>
+            <th class="c9-hide-sm"><button type="button" class="c9-sortbtn" data-sort="loss">D%</button></th>
+          </tr></thead>
+          <tbody data-draw="table"></tbody>
+        </table>
+      </div>
+      <p class="c9-note" style="margin-top: var(--cds-gap-sm)">Toque numa linha para ver a posição. V, E e D: chances de vitória das brancas, empate e vitória das pretas pelo modelo do Stockfish. Busca por arranjo usa K Q R B N (rei, dama, torre, bispo, cavalo) da coluna a até a h; “?” vale qualquer peça.</p>
+    </section>
+  </div>
+
+  <section class="c9-card" id="pecas">
+    <div class="c9-cardhead">
+      <h2>Onde cada peça começa faz diferença?</h2>
+      <select class="dash-select" id="c9-piece" aria-label="Peça">
+        <option value="K">Rei</option>
+        <option value="Q">Dama</option>
+        <option value="R">Torres</option>
+        <option value="B">Bispos</option>
+        <option value="N">Cavalos</option>
+      </select>
+    </div>
+    <p class="c9-note">Para cada coluna, média das avaliações das posições que têm a peça ali, menos a média geral, em centésimos de peão. Barra para cima: as brancas tendem a ficar melhores com a peça nessa coluna.</p>
+    <div class="c9-chart dash-skeleton" data-draw="bypiece"></div>
+  </section>
+
+  <section class="c9-card" id="precisao">
+    <h2>Quão confiáveis são as diferenças?</h2>
+    <p class="c9-prose" lang="pt-BR">Cada posição tem uma gêmea espelhada, com a ala do rei trocada pela ala da dama. As duas não são idênticas, porque no Xadrez 960 o roque sempre leva rei e torre às colunas c/d ou g/f, mas jogam de forma muito parecida. Entre as <b data-draw="m-pairs">—</b> duplas, a diferença média de avaliação é de <b data-draw="m-mad">—</b> peão, a maior é de <b data-draw="m-max">—</b> (SP <button type="button" class="c9-link" data-pick="mirrorA"><span data-draw="m-maxa">—</span></button> e SP <button type="button" class="c9-link" data-pick="mirrorB"><span data-draw="m-maxb">—</span></button>) e a correlação entre gêmeas é de <b data-draw="m-corr">—</b>. Diferenças desse tamanho entre duas posições quaisquer podem ser só ruído da busca e não indicam uma posição melhor que a outra.</p>
+    <details>
+      <summary>Como as avaliações foram calculadas</summary>
+      <ul>
+        <li>Motor: Stockfish 18 com rede neural NNUE, analisando cada posição inicial com as brancas a jogar.</li>
+        <li>Limite fixo de 3 milhões de nós por posição, com 1 thread e hash limpo antes de cada uma, o que torna a análise reproduzível.</li>
+        <li>Como a busca para no meio de uma iteração, a última nota impressa costuma ser só um limite. Por isso foi usada a nota exata da última iteração completa, com profundidade de <span data-draw="d-min">—</span> a <span data-draw="d-max">—</span> lances (mediana <span data-draw="d-med">—</span>).</li>
+        <li>Avaliação em peões, do ponto de vista das brancas, na escala do Stockfish, em que +1,00 corresponde a cerca de 50% de chance de vitória. V/E/D vêm do modelo de vitória/empate/derrota do próprio motor.</li>
+        <li>Numeração SP 0–959 de Scharnagl, a mesma do Lichess e da FIDE; a SP 518 é a posição do xadrez clássico.</li>
+        <li>Análises mais profundas (profundidade 40 ou mais) podem trocar a ordem de posições com avaliações próximas, como mostra a seção acima.</li>
+      </ul>
+    </details>
+  </section>
+</div>
+
+<script>
+(function () {
+  const S = window.c960 = window.c960 || { sel: 518, metric: 'ev', sort: 'pos', dir: 1, bin: null, q: '', piece: 'K', list: [] };
+  const LOC = d3.formatLocale({ decimal: ',', thousands: '.', grouping: [3], currency: ['R$', ''] });
+  const f0 = LOC.format(',.0f'), f1 = LOC.format('.1f'), f2 = LOC.format('.2f'), f3 = LOC.format('.3f');
+  const sgn = (v, f) => (v > 0 ? '+' : v < 0 ? '-' : '') + f(Math.abs(v));
+  const fev = (v) => sgn(v, f2);
+  const METRICS = {
+    ev: { unit: 100, name: 'avaliação', fmt: (v) => fev(v), axis: (v) => sgn(v, f2) },
+    win: { unit: 10, name: 'vitória das brancas', fmt: (v) => f1(v) + '%', axis: (v) => f1(v) + '%' },
+    draw: { unit: 10, name: 'empate', fmt: (v) => f1(v) + '%', axis: (v) => f1(v) + '%' },
+  };
+  const WHITE = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘' };
+  const SOLID = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' };
+  const VS = '︎';
+  const color = (i) => dash.colors[i % dash.colors.length];
+
+  document.querySelectorAll('[data-swatch]').forEach((s) => { s.style.background = color(+s.dataset.swatch); });
+
+  // ---------- cálculos ----------
+  dash.calc('stats', {
+    inputs: ['evals'],
+    title: 'Estatísticas das avaliações',
+    description: 'Média, mediana, desvio-padrão, assimetria, extremos, percentis e profundidade das 960 avaliações (em peões).',
+    fn: (evals) => {
+      const n = evals.length;
+      if (!n) return [];
+      const v = evals.map((r) => r.ev).sort((a, b) => a - b);
+      const mean = v.reduce((s, x) => s + x, 0) / n;
+      const m2 = v.reduce((s, x) => s + (x - mean) ** 2, 0) / n;
+      const m3 = v.reduce((s, x) => s + (x - mean) ** 3, 0) / n;
+      const q = (p) => { const i = (n - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return v[lo] + (v[hi] - v[lo]) * (i - lo); };
+      const best = evals.filter((r) => r.ev === v[n - 1]).map((r) => r.sp).sort((a, b) => a - b);
+      const worst = evals.filter((r) => r.ev === v[0]).map((r) => r.sp).sort((a, b) => a - b);
+      const d = evals.map((r) => r.depth).sort((a, b) => a - b);
+      return [{
+        n,
+        mean: +mean.toFixed(4),
+        median: +q(0.5).toFixed(4),
+        sd: +Math.sqrt(m2 * n / (n - 1)).toFixed(4),
+        skew: +(m3 / m2 ** 1.5).toFixed(3),
+        min: v[0], max: v[n - 1],
+        p05: +q(0.05).toFixed(4), p95: +q(0.95).toFixed(4),
+        positive: v.filter((x) => x > 0).length,
+        bestSp: best[0], bestTies: best.length - 1,
+        worstSp: worst[0], worstTies: worst.length - 1,
+        depthMin: d[0], depthMax: d[n - 1], depthMedian: d[Math.floor(n / 2)],
+      }];
+    },
+  });
+
+  dash.calc('ranked', {
+    inputs: ['evals'],
+    title: 'Posição no ranking',
+    description: 'Lugar de cada posição ordenando pela avaliação (empates dividem o mesmo lugar) e percentual de posições com avaliação menor.',
+    fn: (evals) => {
+      const n = evals.length;
+      const v = evals.map((r) => r.ev).sort((a, b) => b - a);
+      const firstAtMost = (x) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (v[m] > x) lo = m + 1; else hi = m; } return lo; };
+      const firstBelow = (x) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (v[m] >= x) lo = m + 1; else hi = m; } return lo; };
+      return evals.map((r) => {
+        const greater = firstAtMost(r.ev), notLess = firstBelow(r.ev);
+        return { sp: r.sp, pos: greater + 1, ties: notLess - greater - 1, pct: Math.round(100 * (n - notLess) / n) };
+      });
+    },
+  });
+
+  dash.calc('byFile', {
+    inputs: ['evals'],
+    title: 'Avaliação média por coluna de cada peça',
+    description: 'Para cada peça e coluna, média das avaliações das posições com a peça nessa coluna, e a diferença para a média geral em centésimos de peão.',
+    fn: (evals) => {
+      const n = evals.length;
+      if (!n) return [];
+      const overall = evals.reduce((s, r) => s + r.ev, 0) / n;
+      const files = 'abcdefgh';
+      const out = [];
+      for (const piece of ['K', 'Q', 'R', 'B', 'N']) {
+        for (let f = 0; f < 8; f++) {
+          const sel = evals.filter((r) => r.arr[f] === piece);
+          if (!sel.length) continue;
+          const m = sel.reduce((s, r) => s + r.ev, 0) / sel.length;
+          out.push({ id: piece + files[f], piece, file: files[f], n: sel.length, mean: +m.toFixed(4), diffCp: +((m - overall) * 100).toFixed(2) });
+        }
+      }
+      return out;
+    },
+  });
+
+  dash.calc('mirror', {
+    inputs: ['evals'],
+    title: 'Comparação entre posições espelhadas',
+    description: 'Diferença de avaliação entre cada posição e a sua espelhada (ala do rei trocada pela ala da dama): média, máxima e correlação.',
+    fn: (evals) => {
+      const by = new Map(evals.map((r) => [r.sp, r]));
+      const pairs = evals.filter((r) => r.sp < r.mirror && by.has(r.mirror)).map((r) => [r, by.get(r.mirror)]);
+      const k = pairs.length;
+      if (!k) return [];
+      const d = pairs.map(([a, b]) => Math.abs(a.ev - b.ev));
+      let imax = 0;
+      d.forEach((x, i) => { if (x > d[imax]) imax = i; });
+      const xs = pairs.map((p) => p[0].ev), ys = pairs.map((p) => p[1].ev);
+      const mx = xs.reduce((s, x) => s + x, 0) / k, my = ys.reduce((s, y) => s + y, 0) / k;
+      let sxy = 0, sxx = 0, syy = 0;
+      for (let i = 0; i < k; i++) { sxy += (xs[i] - mx) * (ys[i] - my); sxx += (xs[i] - mx) ** 2; syy += (ys[i] - my) ** 2; }
+      return [{
+        pairs: k,
+        mad: +(d.reduce((s, x) => s + x, 0) / k).toFixed(4),
+        max: +d[imax].toFixed(2),
+        maxA: pairs[imax][0].sp, maxB: pairs[imax][1].sp,
+        corr: +(sxy / Math.sqrt(sxx * syy)).toFixed(3),
+      }];
+    },
+  });
+
+  // ---------- auxiliares ----------
+  let cacheKey = null, cacheMap = null, rankMap = null, rankKey = null;
+  function rowsBySp() {
+    const D = dash.data('evals');
+    if (D.status !== 'ok') return null;
+    if (cacheKey !== D.data) { cacheKey = D.data; cacheMap = new Map(D.data.map((r) => [r.sp, r])); }
+    return cacheMap;
+  }
+  function ranks() {
+    const R = dash.data('ranked');
+    if (R.status !== 'ok' || !R.data) return null;
+    if (rankKey !== R.data) { rankKey = R.data; rankMap = new Map(R.data.map((r) => [r.sp, r])); }
+    return rankMap;
+  }
+  function stats() { const s = dash.data('stats'); return s.status === 'ok' && s.data && s.data[0] ? s.data[0] : null; }
+  function mirrorStats() { const s = dash.data('mirror'); return s.status === 'ok' && s.data && s.data[0] ? s.data[0] : null; }
+  const cur = () => { const m = rowsBySp(); return m ? m.get(S.sel) : null; };
+  const fig = (san) => san ? san.replace(/^[KQRBN]/, (p) => WHITE[p]).replace(/=([QRBN])/, (_, p) => '=' + WHITE[p]) : '';
+
+  function filteredList() {
+    const D = dash.data('evals');
+    const rk = ranks();
+    if (D.status !== 'ok' || !rk) return [];
+    let rows = D.data;
+    if (S.bin) {
+      const u = METRICS[S.bin.metric].unit;
+      rows = rows.filter((r) => { const v = Math.round(r[S.bin.metric] * u); return v >= S.bin.a && v <= S.bin.b; });
+    }
+    const q = S.q.trim().toUpperCase();
+    if (q) {
+      if (/^\d+$/.test(q)) rows = rows.filter((r) => String(r.sp).startsWith(q));
+      else {
+        const pat = q.replace(/[^KQRBN?.]/g, '').replace(/\?/g, '.');
+        if (pat) { const re = new RegExp('^' + pat); rows = rows.filter((r) => re.test(r.arr)); }
+      }
+    }
+    const key = S.sort, dir = S.dir;
+    const val = (r) => key === 'pos' ? rk.get(r.sp).pos : r[key];
+    return rows.slice().sort((a, b) => (val(a) - val(b)) * dir || (key === 'pos' || key === 'ev' ? a.sp - b.sp : 0) || a.sp - b.sp);
+  }
+
+  function val(name, fn) {
+    dash.draw(name, (el) => {
+      const t = fn(el);
+      el.textContent = t == null || t === '' ? (el.dataset.blank === '1' ? '' : '—') : t;
+    });
+  }
+  const where = () => {};
+
+  // ---------- resumo e indicadores ----------
+  dash.draw('tk-switch', (el) => {
+    el.textContent = '';
+    const s = stats();
+    if (!s) return;
+    const all = s.positive === s.n;
+    document.querySelectorAll('.c9-s-all').forEach((x) => { x.hidden = !all; });
+    document.querySelectorAll('.c9-s-some').forEach((x) => { x.hidden = all; });
+  });
+  val('tk-min', () => { const s = stats(); return s && fev(s.min); });
+  val('tk-max', () => { const s = stats(); return s && fev(s.max); });
+  val('tk-mean', () => { const s = stats(); return s && sgn(s.mean, f3); });
+  val('tk-classic', () => { const r = ranks(); return r && r.get(518) && r.get(518).pos; });
+  val('kpi-mean', () => { const s = stats(); return s && sgn(s.mean, f3); });
+  val('kpi-median', () => { const s = stats(); return s && sgn(s.median, f3); });
+  val('kpi-sd', () => { const s = stats(); return s && f3(s.sd); });
+  val('kpi-skew', () => { const s = stats(); return s && sgn(s.skew, f2); });
+  val('kpi-p05', () => { const s = stats(); return s && fev(s.p05); });
+  val('kpi-p95', () => { const s = stats(); return s && fev(s.p95); });
+  val('kpi-max', () => { const s = stats(); return s && fev(s.max); });
+  val('kpi-maxsp', () => { const s = stats(); return s && s.bestSp; });
+  dash.draw('kpi-maxties', (el) => { const s = stats(); el.textContent = s && s.bestTies ? `e mais ${s.bestTies}` : ''; });
+  val('kpi-min', () => { const s = stats(); return s && fev(s.min); });
+  val('kpi-minsp', () => { const s = stats(); return s && s.worstSp; });
+  dash.draw('kpi-minties', (el) => { const s = stats(); el.textContent = s && s.worstTies ? `e mais ${s.worstTies}` : ''; });
+  val('kpi-classic', () => { const m = rowsBySp(); return m && m.get(518) && fev(m.get(518).ev); });
+  val('kpi-classicpos', () => { const r = ranks(); return r && r.get(518) && r.get(518).pos; });
+  val('d-min', () => { const s = stats(); return s && s.depthMin; });
+  val('d-max', () => { const s = stats(); return s && s.depthMax; });
+  val('d-med', () => { const s = stats(); return s && s.depthMedian; });
+  val('m-pairs', () => { const m = mirrorStats(); return m && m.pairs; });
+  val('m-mad', () => { const m = mirrorStats(); return m && f3(m.mad); });
+  val('m-max', () => { const m = mirrorStats(); return m && f2(m.max); });
+  val('m-maxa', () => { const m = mirrorStats(); return m && m.maxA; });
+  val('m-maxb', () => { const m = mirrorStats(); return m && m.maxB; });
+  val('m-corr', () => { const m = mirrorStats(); return m && f2(m.corr); });
+
+  // ---------- histograma ----------
+  dash.draw('hist', (el) => {
+    const D = dash.data('evals');
+    if (D.status === 'loading') { el.textContent = '—'; return; }
+    el.classList.remove('dash-skeleton');
+    if (D.status !== 'ok' || !D.data.length) {
+      el.replaceChildren();
+      if (D.status === 'error') { const p = document.createElement('div'); p.className = 'c9-err'; p.textContent = 'Não foi possível carregar as avaliações.'; el.append(p); }
+      else el.textContent = '—';
+      return;
+    }
+    const key = S.metric, M = METRICS[key], u = M.unit;
+    const ints = D.data.map((r) => Math.round(r[key] * u));
+    const sorted = ints.slice().sort((a, b) => a - b), n = ints.length;
+    const iqr = d3.quantile(sorted, 0.75) - d3.quantile(sorted, 0.25);
+    const w = Math.max(1, Math.round(2 * iqr * Math.pow(n, -1 / 3)));
+    const lo = sorted[0], hi = sorted[n - 1];
+    const start = Math.floor(lo / w) * w;
+    const bins = [];
+    for (let a = start; a <= hi; a += w) bins.push({ a, b: a + w - 1, n: 0 });
+    ints.forEach((v) => { bins[Math.floor((v - start) / w)].n++; });
+    const mean = d3.mean(ints), sd = d3.deviation(ints);
+    const h = Math.max(0.6, 1.06 * sd * Math.pow(n, -0.2));
+    const x0 = start - 0.5, x1 = start + bins.length * w - 0.5;
+    const grid = d3.range(0, 161).map((i) => x0 + (x1 - x0) * i / 160);
+    const kde = grid.map((g) => { let s = 0; for (const v of ints) { const z = (g - v) / h; s += Math.exp(-0.5 * z * z); } return [g, s / (n * h * Math.sqrt(2 * Math.PI)) * n * w]; });
+    const nor = grid.map((g) => [g, Math.exp(-0.5 * ((g - mean) / sd) ** 2) / (sd * Math.sqrt(2 * Math.PI)) * n * w]);
+    const ymax = Math.max(d3.max(bins, (b) => b.n), d3.max(kde, (d) => d[1]), d3.max(nor, (d) => d[1]));
+
+    el.replaceChildren();
+    const W = Math.max(260, el.clientWidth || 360);
+    const H = Math.round(Math.max(230, Math.min(330, W * 0.5)));
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', `Histograma da ${M.name} das 960 posições, com densidade suavizada e curva normal`);
+    const y = d3.scaleLinear().domain([0, ymax * 1.12]).nice().range([H - 26, 18]);
+    const yTicks = y.ticks(4);
+    const probe = svg.append('text').text(f0(d3.max(yTicks)));
+    const ml = Math.ceil(probe.node().getComputedTextLength()) + 10;
+    probe.remove();
+    const mr = 14;
+    const x = d3.scaleLinear().domain([x0, x1]).range([ml, W - mr]);
+    svg.append('g').attr('class', 'c9-grid').selectAll('line').data(yTicks).join('line')
+      .attr('x1', ml).attr('x2', W - mr).attr('y1', (d) => y(d)).attr('y2', (d) => y(d));
+    svg.append('g').attr('transform', `translate(${ml - 6},0)`).selectAll('text').data(yTicks).join('text')
+      .attr('y', (d) => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end').text((d) => f0(d));
+    const nt = Math.max(3, Math.min(8, Math.floor((W - ml - mr) / 70)));
+    const xa = d3.axisBottom(d3.scaleLinear().domain([x0 / u, x1 / u]).range([ml, W - mr])).ticks(nt).tickSizeOuter(0).tickFormat((d) => M.axis(d));
+    svg.append('g').attr('transform', `translate(0,${H - 26})`).call(xa).call((g) => g.selectAll('text').attr('font-size', null).attr('font-family', null));
+
+    const selBin = S.bin && S.bin.metric === key ? S.bin : null;
+    const bars = svg.append('g').selectAll('rect').data(bins).join('rect')
+      .attr('x', (b) => x(b.a - 0.5) + 0.5).attr('width', (b) => Math.max(1, x(b.b + 0.5) - x(b.a - 0.5) - 1))
+      .attr('y', (b) => y(b.n)).attr('height', (b) => y(0) - y(b.n))
+      .style('fill', color(0))
+      .style('opacity', (b) => (selBin ? (selBin.a === b.a ? 1 : 0.35) : 0.85));
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && !el.dataset.played) {
+      el.dataset.played = '1';
+      bars.attr('y', y(0)).attr('height', 0).transition().duration(500).ease(d3.easeCubicOut)
+        .attr('y', (b) => y(b.n)).attr('height', (b) => y(0) - y(b.n));
+    }
+    const line = d3.line().x((d) => x(d[0])).y((d) => y(d[1]));
+    svg.append('path').datum(nor).attr('d', line).style('fill', 'none').style('stroke', 'var(--cds-chart-reference)').style('stroke-width', 1.5).style('stroke-dasharray', '4 3');
+    svg.append('path').datum(kde).attr('d', line).style('fill', 'none').style('stroke', color(1)).style('stroke-width', 2);
+
+    const rows = rowsBySp();
+    const marks = [];
+    if (rows && rows.get(518)) marks.push({ sp: 518, v: Math.round(rows.get(518)[key] * u), c: color(2), label: '518' });
+    if (rows && rows.get(S.sel) && S.sel !== 518) marks.push({ sp: S.sel, v: Math.round(rows.get(S.sel)[key] * u), c: color(3), label: 'SP ' + S.sel });
+    marks.forEach((m, i) => {
+      const xm = x(m.v);
+      svg.append('line').attr('x1', xm).attr('x2', xm).attr('y1', y(0)).attr('y2', 12 + i * 14).style('stroke', m.c).style('stroke-width', 2);
+      const t = svg.append('text').attr('x', xm).attr('y', 9 + i * 14).attr('text-anchor', 'middle').text(m.label).style('fill', m.c).style('font-weight', 600);
+      const tw = t.node().getComputedTextLength();
+      if (xm + tw / 2 > W) t.attr('text-anchor', 'end').attr('x', W);
+      if (xm - tw / 2 < 0) t.attr('text-anchor', 'start').attr('x', 0);
+    });
+
+    const tip = document.createElement('div');
+    tip.className = 'c9-tip'; tip.hidden = true;
+    el.append(tip);
+    const rangeLabel = (b) => w === 1 ? M.fmt(b.a / u) : `${M.fmt(b.a / u)} a ${M.fmt(b.b / u)}`;
+    svg.append('g').selectAll('rect').data(bins).join('rect')
+      .attr('x', (b) => x(b.a - 0.5)).attr('width', (b) => x(b.b + 0.5) - x(b.a - 0.5))
+      .attr('y', 0).attr('height', y(0)).style('fill', 'transparent').style('cursor', 'pointer')
+      .on('pointerenter pointermove', (ev, b) => {
+        tip.replaceChildren();
+        const strong = document.createElement('div'); strong.textContent = rangeLabel(b);
+        const sub = document.createElement('span'); sub.textContent = `${f0(b.n)} ${b.n === 1 ? 'posição' : 'posições'} · ${f1(100 * b.n / n)}%`;
+        tip.append(strong, sub);
+        tip.hidden = false;
+        const [px] = d3.pointer(ev, el);
+        const tw = tip.offsetWidth;
+        tip.style.left = Math.max(0, Math.min(W - tw, px - tw / 2)) + 'px';
+        tip.style.top = Math.max(0, y(b.n) - 50) + 'px';
+      })
+      .on('pointerleave', () => { tip.hidden = true; })
+      .on('click', (ev, b) => {
+        if (S.bin && S.bin.metric === key && S.bin.a === b.a) S.bin = null;
+        else S.bin = { metric: key, a: b.a, b: b.b, label: `${rangeLabel(b)} (${M.name})` };
+        applyBin();
+        dash.draw('hist');
+      });
+  });
+
+  // ---------- tabuleiro e detalhes ----------
+  dash.draw('v-board', (el) => {
+    const r = cur();
+    if (!r) { if (dash.data('evals').status !== 'loading') el.classList.remove('dash-skeleton'); el.textContent = '—'; return; }
+    el.classList.remove('dash-skeleton');
+    where(el, r.sp);
+    el.setAttribute('aria-label', `Tabuleiro da posição SP ${r.sp}: ${r.arr}`);
+    const g = document.createElement('div');
+    g.className = 'c9-squares';
+    for (let rank = 8; rank >= 1; rank--) {
+      for (let f = 0; f < 8; f++) {
+        const sq = document.createElement('div');
+        sq.className = 'c9-sq ' + ((rank + f) % 2 === 0 ? 'c9-light' : 'c9-dark');
+        let p = null, white = false;
+        if (rank === 1) { p = r.arr[f]; white = true; }
+        else if (rank === 2) { p = 'P'; white = true; }
+        else if (rank === 7) { p = 'P'; }
+        else if (rank === 8) { p = r.arr[f]; }
+        if (p) {
+          const s = document.createElement('span');
+          s.className = 'c9-pc ' + (white ? 'c9-pc-w' : 'c9-pc-b');
+          s.textContent = SOLID[p] + VS;
+          sq.append(s);
+        }
+        g.append(sq);
+      }
+    }
+    el.replaceChildren(g);
+  });
+  val('v-sp', (el) => { const r = cur(); if (r) where(el, r.sp); return r ? r.sp : null; });
+  val('v-arr', (el) => { const r = cur(); if (r) where(el, r.sp); return r && r.arr; });
+  val('v-ev', (el) => { const r = cur(); if (r) where(el, r.sp); return r && fev(r.ev); });
+  val('v-pos', (el) => { const rk = ranks(); const x = rk && rk.get(S.sel); if (x) where(el, S.sel); return x && x.pos; });
+  dash.draw('v-ties', (el) => { const rk = ranks(); const x = rk && rk.get(S.sel); el.textContent = x && x.ties ? `(empatada com ${x.ties} ${x.ties === 1 ? 'outra' : 'outras'})` : ''; });
+  val('v-pct', (el) => { const rk = ranks(); const x = rk && rk.get(S.sel); if (x) where(el, S.sel); return x && x.pct; });
+  val('v-w', (el) => { const r = cur(); if (r) where(el, r.sp); return r && f1(r.win); });
+  val('v-d', (el) => { const r = cur(); if (r) where(el, r.sp); return r && f1(r.draw); });
+  val('v-l', (el) => { const r = cur(); if (r) where(el, r.sp); return r && f1(r.loss); });
+  dash.draw('v-wdlbar', (el) => {
+    const r = cur();
+    el.replaceChildren();
+    if (!r) return;
+    where(el, r.sp);
+    [['c9-wdl-w', r.win], ['c9-wdl-d', r.draw], ['c9-wdl-l', r.loss]].forEach(([c, v]) => {
+      const d = document.createElement('div'); d.className = c; d.style.width = v + '%'; el.append(d);
+    });
+  });
+  val('v-best', (el) => { const r = cur(); if (r) where(el, r.sp); return r && fig(r.best); });
+  val('v-pv', (el) => {
+    const r = cur();
+    if (!r) return null;
+    where(el, r.sp);
+    return r.pv.split(' ').filter(Boolean).map((m, i) => (i % 2 === 0 ? `${i / 2 + 1}. ` : '') + fig(m)).join(' ');
+  });
+  val('v-depth', (el) => { const r = cur(); if (r) where(el, r.sp); return r && r.depth; });
+  val('v-seldepth', (el) => { const r = cur(); if (r) where(el, r.sp); return r && r.seldepth; });
+  val('v-mirror', (el) => { const r = cur(); if (r) where(el, r.sp); return r && r.mirror; });
+  val('v-mirror-ev', (el) => { const m = rowsBySp(); const r = cur(); const mr = r && m.get(r.mirror); if (mr) where(el, mr.sp); return mr && fev(mr.ev); });
+
+  // ---------- ranking ----------
+  dash.draw('table', (tb) => {
+    const list = filteredList();
+    S.list = list.map((r) => r.sp);
+    const rk = ranks();
+    const frag = document.createDocumentFragment();
+    if (rk) {
+      for (const r of list) {
+        const tr = document.createElement('tr');
+        tr.setAttribute('data-key', String(r.sp));
+        if (r.sp === S.sel) tr.className = 'c9-on';
+        const cells = [
+          [rk.get(r.sp).pos, ''],
+          [r.sp, ''],
+          [Array.from(r.arr).map((p) => WHITE[p]).join(''), 'c9-l c9-strip'],
+          [fev(r.ev), ''],
+          [f1(r.win), ''],
+          [f1(r.draw), 'c9-hide-sm'],
+          [f1(r.loss), 'c9-hide-sm'],
+        ];
+        for (const [t, c] of cells) { const td = document.createElement('td'); if (c) td.className = c; td.textContent = t; tr.append(td); }
+        tr.cells[2].title = r.arr;
+        frag.append(tr);
+      }
+    }
+    tb.replaceChildren(frag);
+  });
+  val('t-count', () => {
+    const D = dash.data('evals');
+    if (D.status !== 'ok' || !ranks()) return null;
+    const k = filteredList().length;
+    return k === D.data.length ? `${f0(k)} posições` : `${f0(k)} de ${f0(D.data.length)}`;
+  });
+  val('binlabel', () => S.bin ? S.bin.label : null);
+
+  // ---------- peças por coluna ----------
+  dash.draw('bypiece', (el) => {
+    const B = dash.data('byFile');
+    if (B.status === 'loading') { el.textContent = '—'; return; }
+    el.classList.remove('dash-skeleton');
+    if (B.status !== 'ok' || !B.data || !B.data.length) {
+      el.replaceChildren();
+      if (B.status === 'error') { const p = document.createElement('div'); p.className = 'c9-err'; p.textContent = 'Não foi possível calcular as médias por coluna.'; el.append(p); }
+      else el.textContent = '—';
+      return;
+    }
+    const rows = B.data.filter((r) => r.piece === S.piece);
+    const files = 'abcdefgh'.split('');
+    el.replaceChildren();
+    const W = Math.max(260, el.clientWidth || 360), H = 240;
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', 'Diferença da avaliação média para a média geral, por coluna inicial da peça escolhida');
+    const ext = Math.max(0.5, d3.max(rows, (r) => Math.abs(r.diffCp)) || 0.5);
+    const y = d3.scaleLinear().domain([-ext * 1.25, ext * 1.25]).range([H - 26, 10]);
+    const ticks = y.ticks(5);
+    const probe = svg.append('text').text(sgn(d3.min(ticks), f1));
+    const ml = Math.ceil(probe.node().getComputedTextLength()) + 10;
+    probe.remove();
+    const x = d3.scaleBand().domain(files).range([ml, W - 8]).padding(0.25);
+    svg.append('g').attr('class', 'c9-grid').selectAll('line').data(ticks).join('line')
+      .attr('x1', ml).attr('x2', W - 8).attr('y1', (d) => y(d)).attr('y2', (d) => y(d));
+    svg.append('g').attr('transform', `translate(${ml - 6},0)`).selectAll('text').data(ticks).join('text')
+      .attr('y', (d) => y(d)).attr('dy', '0.32em').attr('text-anchor', 'end').text((d) => sgn(d, f1));
+    svg.append('line').attr('x1', ml).attr('x2', W - 8).attr('y1', y(0)).attr('y2', y(0)).style('stroke', 'var(--cds-chart-axis)');
+    svg.append('g').selectAll('text').data(files).join('text')
+      .attr('x', (f) => x(f) + x.bandwidth() / 2).attr('y', H - 8).attr('text-anchor', 'middle').text((f) => f);
+    const tip = document.createElement('div'); tip.className = 'c9-tip'; tip.hidden = true; el.append(tip);
+    const g = svg.append('g').selectAll('g').data(rows).join('g');
+    g.append('rect')
+      .attr('x', (r) => x(r.file)).attr('width', x.bandwidth())
+      .attr('y', (r) => Math.min(y(0), y(r.diffCp))).attr('height', (r) => Math.max(1, Math.abs(y(r.diffCp) - y(0))))
+      .style('fill', (r) => (r.diffCp >= 0 ? color(0) : color(1)));
+    g.append('text')
+      .attr('x', (r) => x(r.file) + x.bandwidth() / 2)
+      .attr('y', (r) => (r.diffCp >= 0 ? y(r.diffCp) - 4 : y(r.diffCp) + 12))
+      .attr('text-anchor', 'middle').text((r) => sgn(r.diffCp, f1));
+    g.append('rect')
+      .attr('x', (r) => x(r.file)).attr('width', x.bandwidth()).attr('y', 0).attr('height', H - 26)
+      .style('fill', 'transparent')
+      .on('pointerenter pointermove', (ev, r) => {
+        tip.replaceChildren();
+        const a = document.createElement('div'); a.textContent = `Coluna ${r.file}: ${sgn(r.diffCp, f1)} centésimos`;
+        const b = document.createElement('span'); b.textContent = `média ${fev(r.mean)} em ${f0(r.n)} posições`;
+        tip.append(a, b); tip.hidden = false;
+        const [px] = d3.pointer(ev, el); const tw = tip.offsetWidth;
+        tip.style.left = Math.max(0, Math.min(W - tw, px - tw / 2)) + 'px';
+        tip.style.top = '0px';
+      })
+      .on('pointerleave', () => { tip.hidden = true; });
+  });
+
+  // ---------- interação ----------
+  const VIEW = ['v-sp', 'v-arr', 'v-board', 'v-ev', 'v-pos', 'v-ties', 'v-pct', 'v-w', 'v-d', 'v-l', 'v-wdlbar', 'v-best', 'v-pv', 'v-depth', 'v-seldepth', 'v-mirror', 'v-mirror-ev', 'hist'];
+  function select(sp, scrollViewer) {
+    const m = rowsBySp();
+    if (!m || !m.has(sp)) return;
+    S.sel = sp;
+    VIEW.forEach((n) => dash.draw(n));
+    document.querySelectorAll('.c9-table tbody tr').forEach((tr) => { tr.className = tr.getAttribute('data-key') === String(sp) ? 'c9-on' : ''; });
+    if (scrollViewer) {
+      const v = document.getElementById('posicao');
+      if (v && v.getBoundingClientRect().top < 0) v.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
+  function syncRowIntoView() {
+    document.querySelectorAll('.c9-table tbody tr.c9-on').forEach((tr) => {
+      const wrap = tr.closest('.c9-tablewrap');
+      if (!wrap) return;
+      const a = tr.offsetTop, b = a + tr.offsetHeight, top = wrap.scrollTop + 32, bot = wrap.scrollTop + wrap.clientHeight;
+      if (a < top) wrap.scrollTop = a - 32; else if (b > bot) wrap.scrollTop = b - wrap.clientHeight;
+    });
+  }
+  function applyBin() {
+    document.querySelectorAll('#c9-binchip').forEach((c) => { c.hidden = !S.bin; });
+    dash.draw('binlabel'); dash.draw('table'); dash.draw('t-count');
+  }
+  function step(d) {
+    const list = S.list && S.list.length ? S.list : [];
+    if (!list.length) return;
+    let i = list.indexOf(S.sel);
+    i = i < 0 ? 0 : (i + d + list.length) % list.length;
+    select(list[i], false);
+    syncRowIntoView();
+  }
+
+  document.querySelectorAll('.c9-table tbody').forEach((tb) => tb.addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-key]');
+    if (tr) select(+tr.getAttribute('data-key'), true);
+  }));
+  document.querySelectorAll('.c9-sortbtn').forEach((b) => b.addEventListener('click', () => {
+    const k = b.dataset.sort;
+    if (S.sort === k) S.dir = -S.dir;
+    else { S.sort = k; S.dir = k === 'pos' || k === 'sp' ? 1 : -1; }
+    document.querySelectorAll('.c9-table th').forEach((th) => {
+      const bb = th.querySelector('.c9-sortbtn');
+      if (bb && bb.dataset.sort === S.sort) th.setAttribute('aria-sort', S.dir > 0 ? 'ascending' : 'descending');
+      else th.removeAttribute('aria-sort');
+    });
+    dash.draw('table');
+  }));
+  document.querySelectorAll('#c9-q').forEach((i) => i.addEventListener('input', () => { S.q = i.value; dash.draw('table'); dash.draw('t-count'); }));
+  document.querySelectorAll('#c9-binclear').forEach((b) => b.addEventListener('click', () => { S.bin = null; applyBin(); dash.draw('hist'); }));
+  document.querySelectorAll('#c9-metric').forEach((s) => { s.value = S.metric; s.addEventListener('change', () => { S.metric = s.value; dash.draw('hist'); }); });
+  document.querySelectorAll('#c9-piece').forEach((s) => { s.value = S.piece; s.addEventListener('change', () => { S.piece = s.value; dash.draw('bypiece'); }); });
+  document.querySelectorAll('#c9-prev').forEach((b) => b.addEventListener('click', () => step(-1)));
+  document.querySelectorAll('#c9-next').forEach((b) => b.addEventListener('click', () => step(1)));
+  document.querySelectorAll('#c9-rand').forEach((b) => b.addEventListener('click', () => { select(Math.floor(Math.random() * 960), false); syncRowIntoView(); }));
+  document.querySelectorAll('#c9-mirror').forEach((b) => b.addEventListener('click', () => { const r = cur(); if (r) { select(r.mirror, false); syncRowIntoView(); } }));
+  const go = () => { document.querySelectorAll('#c9-goin').forEach((i) => { const v = parseInt(i.value, 10); if (v >= 0 && v <= 959) { select(v, false); syncRowIntoView(); } }); };
+  document.querySelectorAll('#c9-gobtn').forEach((b) => b.addEventListener('click', go));
+  document.querySelectorAll('#c9-goin').forEach((i) => i.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }));
+  document.querySelectorAll('[data-pick]').forEach((b) => b.addEventListener('click', () => {
+    const k = b.dataset.pick, s = stats(), m = mirrorStats();
+    const sp = k === 'best' ? s && s.bestSp : k === 'worst' ? s && s.worstSp : k === 'classic' ? 518 : k === 'mirrorA' ? m && m.maxA : m && m.maxB;
+    if (sp != null) { select(sp, false); syncRowIntoView(); const v = document.getElementById('posicao'); if (v) v.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  }));
+})();
+</script>
+
+<footer class="site-foot">
+  Dados: <a href="data/chess960_sf18.json">chess960_sf18.json</a> · <a href="data/chess960_sf18.csv">chess960_sf18.csv</a>.
+  Scripts da análise: <a href="scripts/eval960_v2.py">eval960_v2.py</a> e <a href="scripts/build_data.py">build_data.py</a>.
+  Avaliações feitas com o <a href="https://stockfishchess.org/">Stockfish 18</a>.
+</footer>
+</main>
+</body>
+</html>
