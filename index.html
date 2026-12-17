@@ -253,6 +253,7 @@ window.dash = (function () {
         <option value="ev">Evaluation (pawns)</option>
         <option value="win">White win (%)</option>
         <option value="draw">Draw (%)</option>
+        <option value="loss">Black win (%)</option>
       </select>
     </div>
     <p class="c9-note">Number of positions per bin. Tap a bar to filter the ranking by it.</p>
@@ -371,6 +372,7 @@ window.dash = (function () {
     ev: { unit: 100, name: 'evaluation', fmt: (v) => fev(v), axis: (v) => sgn(v, f2) },
     win: { unit: 10, name: 'White win chance', fmt: (v) => f1(v) + '%', axis: (v) => f1(v) + '%' },
     draw: { unit: 10, name: 'draw chance', fmt: (v) => f1(v) + '%', axis: (v) => f1(v) + '%' },
+    loss: { unit: 10, name: 'Black win chance', fmt: (v) => f1(v) + '%', axis: (v) => f1(v) + '%' },
   };
   const WHITE = { K: '♔', Q: '♕', R: '♖', B: '♗', N: '♘' };
   const SOLID = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' };
